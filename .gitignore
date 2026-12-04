@@ -1,0 +1,13 @@
+# Local secrets / generated files
+.env
+.env.local
+jct-config.js
+
+# Dependencies / tooling
+node_modules/
+.wrangler/
+.vercel/
+
+# OS junk
+.DS_Store
+Thumbs.db
