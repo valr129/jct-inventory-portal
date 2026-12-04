@@ -1,21 +1,12 @@
 {
-  // =============================================================================
-  // Vercel Configuration — JCT Inventory & Sales Control
-  // =============================================================================
-  // Alternative to Netlify. Set env vars in Vercel dashboard:
-  // Project settings → Environment Variables → Add:
-  //   SUPABASE_URL, SUPABASE_KEY, LOGISTICS_API_URL
-  // =============================================================================
-
   "version": 2,
   "builds": [
     { "src": "*.html", "use": "@vercel/static" },
     { "src": "jct-shared.js", "use": "@vercel/static" },
+    { "src": "jct-config.js", "use": "@vercel/static" },
+    { "src": "vendor/**", "use": "@vercel/static" },
     { "src": "_headers", "use": "@vercel/static" },
     { "src": "robots.txt", "use": "@vercel/static" }
-  ],
-  "routes": [
-    { "src": "/(.*)", "dest": "/index.html" }
   ],
   "headers": [
     {

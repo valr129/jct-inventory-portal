@@ -295,31 +295,28 @@
 
         <div class="lg:col-span-5 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 space-y-3">
           <div>
-            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Top 20 Frontliners Leaderboard</h2>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Top 20 Frontliners Leaderboard &amp; Commissions</h2>
             <p class="text-[11px] text-slate-500">Click any Frontliner row to filter</p>
           </div>
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 space-y-2">
-            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end">
               <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Base Comm Rate</label>
-                <input id="commBaseRate" type="number" step="0.01" min="0" max="100" value="2" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs" />
-                <span class="text-[10px] text-slate-400">%</span>
+                <label for="commBaseRate" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Base Rate (%)</label>
+                <input id="commBaseRate" type="number" step="0.1" min="0" max="100" value="2" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold" />
               </div>
               <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tier 1 Threshold</label>
-                <input id="commTier1" type="number" step="0.01" min="0" value="50000" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs" />
-                <span class="text-[10px] text-slate-400">₱ → +1%</span>
+                <label for="commTier1" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tier 1 (+1%)</label>
+                <input id="commTier1" type="number" step="1000" min="0" value="50000" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold" />
               </div>
               <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tier 2 Threshold</label>
-                <input id="commTier2" type="number" step="0.01" min="0" value="100000" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs" />
-                <span class="text-[10px] text-slate-400">₱ → +2%</span>
+                <label for="commTier2" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tier 2 (+2%)</label>
+                <input id="commTier2" type="number" step="1000" min="0" value="100000" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold" />
               </div>
               <div>
                 <button id="btnCalcComm" type="button" class="w-full py-1.5 px-2 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-[10px] font-bold cursor-pointer">Recalculate</button>
               </div>
             </div>
-            <p class="text-[10px] text-slate-400">Commission = Base Rate + Tier Bonuses × Net Sales</p>
+            <p class="text-[10px] text-slate-400">Commission = (Base Rate + Tier Bonus) &times; Net Sales</p>
           </div>
           <div class="overflow-x-auto max-h-[380px] overflow-y-auto border border-slate-100 rounded-xl">
             <table class="w-full text-left text-xs whitespace-nowrap">
@@ -330,8 +327,8 @@
                   <th class="p-2.5 sortable" data-table="fl" data-sort="primary">Branch<span class="sort-ind"></span></th>
                   <th class="p-2.5 text-right sortable" data-table="fl" data-sort="units">Units<span class="sort-ind"></span></th>
                   <th class="p-2.5 text-right sortable" data-table="fl" data-sort="net">Net Sales (₱)<span class="sort-ind"></span></th>
-                  <th class="p-2.5 text-right">Comm Rate</th>
-                  <th class="p-2.5 text-right">Comm Amount (₱)</th>
+                  <th class="p-2.5 text-right">Rate</th>
+                  <th class="p-2.5 text-right">Comm (₱)</th>
                 </tr>
               </thead>
               <tbody id="tFl" class="divide-y divide-slate-100"></tbody>
@@ -479,11 +476,15 @@
   <script src="jct-config.js"></script>
   <script src="jct-shared.js"></script>
   <script>
+    // =========================================================================
+    // CONFIG — MODULE 1: OVERVIEW (FIXED & PROTOTYPE-SAFE)
+    // =========================================================================
     const CURRENT_PAGE_NAME = "Overview Module";
+    const CACHE_LOGISTICS_KEY = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.CACHE_LOGISTICS_KEY) || "JCT_CACHE_LOGISTICS_2026";
     const CACHE_OV_SNAP_KEY = "JCT_CACHE_OV_SNAP_2026";
 
     const MONTHS = ["Jan '26","Feb '26","Mar '26","Apr '26","May '26","Jun '26","Jul '26","Aug '26","Sep '26","Oct '26","Nov '26","Dec '26"];
-    const FALLBACK_BRANCHES = ["SES MEGA","SES GC","AYALA","SES CALOOCAN","TMEI MEGA","TMEI GC","ONLINE","SPS SAN PEDRO"];
+    const FALLBACK_BRANCHES = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.BRANCHES) || ["SES MEGA","SES GC","AYALA","SES CALOOCAN","TMEI MEGA","TMEI GC","ONLINE","SPS SAN PEDRO"];
     const COLORS = ["#4f46e5","#10b981","#f59e0b","#0ea5e9","#ec4899","#8b5cf6","#14b8a6","#f97316","#64748b"];
     const CARE_PLUS_RE = /(^|[\s\-\/(])(SAMSUNG\s*CARE\s*(\+|PLUS)?|CARE\+|SC\+|S-?CARE\s*(\+|PLUS)?)($|[\s\-\/)])/i;
     const PRESETS = [
@@ -509,10 +510,7 @@
       defectiveRows: [],
       eodRows: [],
       unitLifecycleList: [],
-      branchSohSummary: {},
-      totalSellableSoh: 0,
-      totalInTransitCount: 0,
-      totalDefectiveCount: 0,
+      branchSohSummary: Object.create(null),
       activeTab: "dashboard",
       basis: "net",
       branch: "ALL",
@@ -547,6 +545,14 @@
       return "₱" + Math.round(v);
     };
 
+    function parseNumInput(el, fallbackVal, minVal = 0, maxVal = Infinity) {
+      const raw = el ? String(el.value).trim() : "";
+      if (raw === "") return fallbackVal;
+      const num = Number(raw);
+      if (!Number.isFinite(num)) return fallbackVal;
+      return Math.max(minVal, Math.min(maxVal, num));
+    }
+
     function getEffectiveBranch() {
       return getLockedUserBranch(state.activeUser) || state.branch;
     }
@@ -566,7 +572,7 @@
     }
 
     // =========================================================================
-    // SESSION GUARD & PRESENCE TRACKING (verifyHomeSessionPin kept locally)
+    // SESSION GUARD & PRESENCE TRACKING
     // =========================================================================
     async function verifyHomeSessionPin(pin) {
       const clean = String(pin || "").trim();
@@ -656,14 +662,14 @@
             if (verified && verified !== "OFFLINE_TRUST") applyVerifiedUserToUi(verified);
             else if (verified === null) handleSignOutToHome();
           }).catch(() => {});
-          startAccessSession();
+          startOverviewAccessSession();
           return true;
         }
 
         const verified = await verifyHomeSessionPin(saved.pin);
         if (verified && verified !== "OFFLINE_TRUST") {
           applyVerifiedUserToUi(verified);
-          startAccessSession();
+          startOverviewAccessSession();
           return true;
         }
       }
@@ -673,7 +679,7 @@
     }
 
     function handleSignOutToHome() {
-      stampAccessTimeOut(false);
+      stampOverviewTimeOut(false);
       if (state.heartbeatTimer) clearInterval(state.heartbeatTimer);
       try {
         localStorage.removeItem(SESSION_STORAGE_KEY);
@@ -683,7 +689,7 @@
       window.location.href = "./index.html";
     }
 
-    async function startAccessSession() {
+    async function startOverviewAccessSession() {
       if (!state.activeUser) return;
       const nowIso = new Date().toISOString();
       state.accessSessionId = `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -709,11 +715,11 @@
       } catch (_) {}
       if (state.heartbeatTimer) clearInterval(state.heartbeatTimer);
       state.heartbeatTimer = setInterval(() => {
-        if (document.visibilityState === "visible") sendAccessHeartbeat();
+        if (document.visibilityState === "visible") sendOverviewHeartbeat();
       }, 45000);
     }
 
-    function sendAccessHeartbeat() {
+    function sendOverviewHeartbeat() {
       if (!state.accessSessionId) return;
       const nowIso = new Date().toISOString();
       const mins = round2((Date.now() - state.accessTimeInMs) / 60000);
@@ -724,7 +730,7 @@
       }).catch(() => {});
     }
 
-    function stampAccessTimeOut(useKeepalive = true) {
+    function stampOverviewTimeOut(useKeepalive = true) {
       if (!state.accessSessionId) return;
       const nowIso = new Date().toISOString();
       const mins = round2((Date.now() - state.accessTimeInMs) / 60000);
@@ -739,7 +745,7 @@
     }
 
     // =========================================================================
-    // DATA LOADERS, SOH ENGINE & UNIT LIFECYCLE TRACKER
+    // DATA LOADERS, PROTOTYPE-SAFE SOH ENGINE & UNIT LIFECYCLE TRACKER
     // =========================================================================
     function hydrateOverviewFromCache() {
       try {
@@ -842,8 +848,10 @@
       const net = Number(r.tender_amount) || 0;
       const gross = Number(r.total) || (isSplit ? 0 : net);
       const cost = Number(r.cost) || 0;
-      const disc = (Number(r.discount)||0) + (Number(r.bank_discount)||0) + (Number(r.external_dscnt)||0) +
-                   (Number(r.titu_value)||0) + (Number(r.titu_token)||0) + (Number(r.compasia_token)||0);
+      const disc = round2(
+        (Number(r.discount) || 0) + (Number(r.bank_discount) || 0) + (Number(r.external_dscnt) || 0) +
+        (Number(r.titu_value) || 0) + (Number(r.titu_token) || 0) + (Number(r.compasia_token) || 0)
+      );
       return {
         id: r.id,
         txnRef: String(r.txn_ref || r.si || "").trim().toUpperCase(),
@@ -874,19 +882,20 @@
 
     function buildUnitLifecycleAndSoh() {
       const branchNames = state.branches;
-      const byBr = Object.fromEntries(branchNames.map(b => [b, { soh: 0, inTransit: 0, defective: 0 }]));
-      const skuMap = {};
+      const byBr = Object.create(null);
+      branchNames.forEach(b => { byBr[b] = { soh: 0, inTransit: 0, defective: 0 }; });
+
+      const skuMap = Object.create(null);
       const ensureSku = (code, grouped) => {
         if (!skuMap[code]) {
-          skuMap[code] = {
-            code, grouped: grouped || code,
-            byBranch: Object.fromEntries(branchNames.map(b => [b, { deliv: 0, trNet: 0, sold: 0, def: 0 }]))
-          };
+          const byBranch = Object.create(null);
+          branchNames.forEach(b => { byBranch[b] = { deliv: 0, trNet: 0, sold: 0, def: 0 }; });
+          skuMap[code] = { code, grouped: grouped || code, byBranch };
         }
         return skuMap[code];
       };
 
-      const unitMap = {};
+      const unitMap = Object.create(null);
       const seenDrImeis = new Set();
 
       state.delivRows.forEach(r => {
@@ -922,7 +931,6 @@
         s.byBranch[origBr].deliv += qty;
       });
 
-      // Apply 3-Step Stock Transfers chronologically
       const ascTransfers = [...state.transfersRows].sort((a, b) => (Number(a.created_at_ms) || 0) - (Number(b.created_at_ms) || 0));
       ascTransfers.forEach(t => {
         const st = String(t.status || "").toUpperCase();
@@ -963,7 +971,6 @@
         }
       });
 
-      // Apply POS Sales & Returns chronologically
       const ascSales = [...state.salesRows].sort((a, b) => a.createdAtMs - b.createdAtMs);
       ascSales.forEach(s => {
         if (s.isPhysical && s.model) {
@@ -988,7 +995,6 @@
         }
       });
 
-      // Apply Active Defective Units
       state.defectiveRows.forEach(d => {
         if (String(d.status || "").toUpperCase() === "RESOLVED") return;
         const br = String(d.branch || "").trim().toUpperCase();
@@ -1009,8 +1015,8 @@
       });
 
       Object.values(skuMap).forEach(s => {
-        branchNames.forEach(b => {
-          const c = s.byBranch[b] || { deliv: 0, trNet: 0, sold: 0, def: 0 };
+        Object.entries(s.byBranch).forEach(([b, c]) => {
+          if (!byBr[b]) byBr[b] = { soh: 0, inTransit: 0, defective: 0 };
           byBr[b].soh += (c.deliv + c.trNet - c.sold - c.def);
         });
       });
@@ -1032,9 +1038,9 @@
           sbFetchAllPages("dsr_2026?select=*&status=neq.VOIDED&order=sale_date.desc,created_at_ms.desc", 50).catch(() => []),
           sbFetchAllPages("stock_transfers?select=*&order=transfer_date.desc,created_at_ms.desc", 20).catch(() => []),
           sbFetchAllPages("defective_units?select=*&order=reported_date.desc,created_at_ms.desc", 10).catch(() => []),
-          sbFetchAllPages("eod_reports?select=*&order=eod_date.desc,created_at_ms.desc", 10).catch(() => [])
+          sbFetchAllPages("eod_reports?select=*&order=eod_date.desc,created_at_ms.desc", 10).catch(() => []),
+          loadStandaloneLogistics(showToastMsg)
         ]);
-        await loadStandaloneLogistics(showToastMsg);
 
         if (Array.isArray(brData) && brData.length) {
           state.branches = brData.map(b => String(b.name || "").trim().toUpperCase()).filter(Boolean);
@@ -1189,13 +1195,15 @@
 
       let net = 0, gross = 0, units = 0, disc = 0, cRev = 0, cCost = 0, careUnits = 0, phoneUnits = 0;
       const receiptSet = new Set();
-      const byMonth = Object.fromEntries(MONTHS.map(m => [m, { rev: 0, units: 0 }]));
-      const byDate = {};
-      const byBranch = Object.fromEntries(state.branches.map(b => [b, { name: b, net: 0, gross: 0, units: 0, cRev: 0, cCost: 0, sis: new Set() }]));
-      const byModel = {};
-      const byFl = {};
-      const byBrand = {};
-      const byMop = {};
+      const byMonth = Object.create(null);
+      MONTHS.forEach(m => { byMonth[m] = { rev: 0, units: 0 }; });
+      const byDate = Object.create(null);
+      const byBranch = Object.create(null);
+      state.branches.forEach(b => { byBranch[b] = { name: b, net: 0, gross: 0, units: 0, cRev: 0, cCost: 0, sis: new Set() }; });
+      const byModel = Object.create(null);
+      const byFl = Object.create(null);
+      const byBrand = Object.create(null);
+      const byMop = Object.create(null);
 
       rows.forEach(r => {
         const excludeFromGrossUnits = r.docType === "COLLECTION / AR" || r.status === "CONVERTED";
@@ -1235,7 +1243,7 @@
         }
 
         if (r.fl && r.fl !== "UNASSIGNED") {
-          const fObj = byFl[r.fl] || (byFl[r.fl] = { name: r.fl, units: 0, net: 0, branches: {} });
+          const fObj = byFl[r.fl] || (byFl[r.fl] = { name: r.fl, units: 0, net: 0, branches: Object.create(null) });
           fObj.units += rowUnits;
           fObj.net = round2(fObj.net + r.net);
           fObj.branches[r.branch] = (fObj.branches[r.branch] || 0) + 1;
@@ -1278,7 +1286,6 @@
       $("kpiSellableSoh").textContent = fmtInt(sohTotal);
       $("kpiSohSub").textContent = `${fmtInt(transitTotal)} In Transit • ${fmtInt(defTotal)} Defective`;
 
-      // Trend Chart
       const isDaily = state.month !== "ALL" || (state.start && state.end);
       const labels = isDaily ? Object.keys(byDate).sort() : MONTHS;
       $("trendTitle").textContent = isDaily ? `Daily Performance (${state.month !== "ALL" ? state.month : `${state.start} to ${state.end}`})` : "Monthly Sales & Units Trend (2026)";
@@ -1324,7 +1331,20 @@
       upsertChart("cBranch", {
         type: "bar",
         data: { labels: chartBranches.map(b => b.name), datasets: [{ label: "Revenue", data: chartBranches.map(b => b.rev), backgroundColor: "#0d9488", borderRadius: 5 }] },
-        options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { callback: fmtAxisPhp } } } }
+        options: {
+          indexAxis: "y", responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          onClick: (_, els, chart) => {
+            if (!els.length || getLockedUserBranch(state.activeUser)) return;
+            const pickedBr = chart.data.labels[els[0].index];
+            if (pickedBr) {
+              state.branch = state.branch === pickedBr ? "ALL" : pickedBr;
+              renderBranchPills();
+              applyFiltersAndRender();
+            }
+          },
+          scales: { x: { ticks: { callback: fmtAxisPhp } } }
+        }
       });
 
       const sortedBr = sortList(branchRows, state.sort.branches);
@@ -1361,15 +1381,15 @@
         primary: Object.entries(f.branches).sort((a, b) => b[1] - a[1])[0]?.[0] || "—"
       }));
       const topFls = sortList(flArr, state.sort.fl).slice(0, 20);
-      const baseRate = Math.max(0, Math.min(100, Number($("commBaseRate").value) || 2)) / 100;
-      const tier1Threshold = Math.max(0, Number($("commTier1").value) || 50000);
-      const tier2Threshold = Math.max(0, Number($("commTier2").value) || 100000);
+      const baseRate = parseNumInput($("commBaseRate"), 2, 0, 100) / 100;
+      const tier1Threshold = parseNumInput($("commTier1"), 50000, 0);
+      const tier2Threshold = parseNumInput($("commTier2"), 100000, 0);
 
       $("tFl").innerHTML = topFls.length ? topFls.map((f, i) => {
         let commRate = baseRate;
-        if (f.net >= tier2Threshold) commRate += 0.02;
-        else if (f.net >= tier1Threshold) commRate += 0.01;
-        const commAmount = round2(f.net * commRate);
+        if (tier2Threshold > 0 && f.net >= tier2Threshold) commRate += 0.02;
+        else if (tier1Threshold > 0 && f.net >= tier1Threshold) commRate += 0.01;
+        const commAmount = round2(Math.max(0, f.net) * commRate);
         return `
         <tr data-fl="${esc(f.name)}" class="ov-fl-row hover:bg-indigo-50 cursor-pointer">
           <td class="p-2.5 text-slate-400 font-bold">${i + 1}</td>
@@ -1540,14 +1560,19 @@
     async function initOverviewModule() {
       if (window.__JCT_OVERVIEW_INIT__) return;
       window.__JCT_OVERVIEW_INIT__ = true;
+      if (typeof refreshIcons !== "function" || typeof sbFetch !== "function") {
+        const syncEl = document.getElementById("syncText");
+        if (syncEl) syncEl.textContent = "Missing jct-shared.js — open via local server inside titanium-portal-2026";
+        return;
+      }
       refreshIcons();
 
       const ok = await initInheritedSession();
       if (!ok) return;
 
-      window.addEventListener("pagehide", () => stampAccessTimeOut(true));
-      window.addEventListener("beforeunload", () => stampAccessTimeOut(true));
-      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && state.accessSessionId) sendAccessHeartbeat(); });
+      window.addEventListener("pagehide", () => stampOverviewTimeOut(true));
+      window.addEventListener("beforeunload", () => stampOverviewTimeOut(true));
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && state.accessSessionId) sendOverviewHeartbeat(); });
 
       $("btnSignOut").addEventListener("click", handleSignOutToHome);
       $("btnSyncLive").addEventListener("click", () => syncLive(true));
@@ -1627,11 +1652,17 @@
         applyFiltersAndRender();
       });
 
-      // Commission settings event listeners
-      $("btnCalcComm").addEventListener("click", renderDashboardTab);
-      $("commBaseRate").addEventListener("change", e => { state.commBaseRate = Math.max(0, Math.min(100, Number(e.target.value) || 2)); renderDashboardTab(); });
-      $("commTier1").addEventListener("change", e => { state.commTier1 = Math.max(0, Number(e.target.value) || 50000); renderDashboardTab(); });
-      $("commTier2").addEventListener("change", e => { state.commTier2 = Math.max(0, Number(e.target.value) || 100000); renderDashboardTab(); });
+      // Commission settings (supports 0% cleanly)
+      const updateComm = () => {
+        state.commBaseRate = parseNumInput($("commBaseRate"), 2, 0, 100);
+        state.commTier1 = parseNumInput($("commTier1"), 50000, 0);
+        state.commTier2 = parseNumInput($("commTier2"), 100000, 0);
+        renderDashboardTab();
+      };
+      $("btnCalcComm").addEventListener("click", updateComm);
+      $("commBaseRate").addEventListener("change", updateComm);
+      $("commTier1").addEventListener("change", updateComm);
+      $("commTier2").addEventListener("change", updateComm);
 
       hydrateOverviewFromCache();
       await syncLive(false);

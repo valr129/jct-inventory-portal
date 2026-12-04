@@ -107,7 +107,7 @@
       </div>
     </section>
 
-    <!-- 6 INVENTORY SUB-NAVIGATION TABS -->
+    <!-- 7 INVENTORY SUB-NAVIGATION TABS -->
     <nav id="invNavBar" class="flex bg-white rounded-2xl p-1.5 border border-slate-200 gap-1.5 overflow-x-auto no-scrollbar">
       <button type="button" data-tab="soh" class="inv-tab flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white cursor-pointer">
         📦 SOH (All Branches)
@@ -610,18 +610,20 @@
       </section>
     </div>
 
-    <!-- TAB 7: AUTO REORDER SUGGESTIONS -->
+    <!-- ===================================================================== -->
+    <!-- TAB 7: AUTO REORDER SUGGESTIONS                                       -->
+    <!-- ===================================================================== -->
     <div id="tab-reorder" class="inv-panel hidden space-y-4">
       <section class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Auto Reorder Suggestions</h2>
-            <p class="text-[11px] text-slate-500">SKUs below reorder point based on 30-day sales velocity. Lead time &amp; safety stock are configurable.</p>
+            <p class="text-[11px] text-slate-500">SKUs below reorder point based on recent sales velocity. Lead time &amp; safety stock are configurable.</p>
           </div>
           <div class="flex items-center gap-2">
-            <button id="btnCreatePoFromReorder" type="button" class="hidden px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
-              <i data-lucide="truck" class="w-4 h-4"></i>
-              <span>Create PO from Suggestions</span>
+            <button id="btnCreatePoFromReorder" type="button" class="hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
+              <i data-lucide="clipboard-copy" class="w-4 h-4"></i>
+              <span>Copy Reorder List</span>
             </button>
           </div>
         </div>
@@ -630,15 +632,15 @@
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
             <div>
-              <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Lead Time (Days)</label>
+              <label for="reorderLeadTime" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Lead Time (Days)</label>
               <input id="reorderLeadTime" type="number" value="7" min="1" max="90" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold" />
             </div>
             <div>
-              <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Safety Stock (Days)</label>
+              <label for="reorderSafetyDays" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Safety Stock (Days)</label>
               <input id="reorderSafetyDays" type="number" value="3" min="0" max="30" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold" />
             </div>
             <div>
-              <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Sales Lookback (Days)</label>
+              <label for="reorderLookbackDays" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Sales Lookback (Days)</label>
               <input id="reorderLookbackDays" type="number" value="30" min="7" max="90" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold" />
             </div>
             <div>
@@ -647,7 +649,7 @@
               </button>
             </div>
           </div>
-          <p class="text-[10px] text-slate-400">Reorder Point = (Daily Velocity × Lead Time) + (Daily Velocity × Safety Days). Reorder Qty = Reorder Point − Current SOH.</p>
+          <p class="text-[10px] text-slate-400">Reorder Point = (Daily Velocity &times; Lead Time) + (Daily Velocity &times; Safety Days). Suggested Qty = ceil(Reorder Point &minus; Branch SOH).</p>
         </div>
 
         <!-- Summary KPIs -->
@@ -671,19 +673,19 @@
         </div>
 
         <!-- Reorder Suggestions Table -->
-        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+        <div class="overflow-x-auto max-h-[540px] overflow-y-auto border border-slate-200 rounded-xl">
           <table class="w-full text-left text-xs whitespace-nowrap">
             <thead class="bg-slate-50 sticky top-0 border-b text-[10px] uppercase text-slate-500">
               <tr>
                 <th class="p-2.5">Exact Item Code</th>
                 <th class="p-2.5">Model / Description</th>
                 <th class="p-2.5 text-center">Branch</th>
-                <th class="p-2.5 text-right">Current SOH</th>
+                <th class="p-2.5 text-right">Branch SOH</th>
                 <th class="p-2.5 text-right">Daily Velocity</th>
                 <th class="p-2.5 text-right">Reorder Point</th>
                 <th class="p-2.5 text-right">Suggested Qty</th>
                 <th class="p-2.5 text-right">Est. Cost (₱)</th>
-                <th class="p-2.5 text-right">Urgency</th>
+                <th class="p-2.5 text-center">Urgency</th>
                 <th class="p-2.5 text-right">Action</th>
               </tr>
             </thead>
@@ -695,7 +697,7 @@
             <i data-lucide="check-circle" class="w-5 h-5"></i>
           </div>
           <h3 class="text-sm font-extrabold text-slate-900 mt-2">No Reorder Needed</h3>
-          <p class="text-xs text-slate-500">All SKUs are above their reorder points.</p>
+          <p class="text-xs text-slate-500">All active SKUs are above their reorder points.</p>
         </div>
       </section>
     </div>
@@ -748,9 +750,10 @@
   <script src="jct-shared.js"></script>
   <script>
     // =========================================================================
-    // CONFIG — MODULE 2: INVENTORY CONTROL (PROTOTYPE-SAFE FIX)
+    // CONFIG — MODULE 2: INVENTORY CONTROL (FIXED & PROTOTYPE-SAFE)
     // =========================================================================
     const CURRENT_PAGE_NAME = "Inventory Module";
+    const CACHE_LOGISTICS_KEY = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.CACHE_LOGISTICS_KEY) || "JCT_CACHE_LOGISTICS_2026";
     const CACHE_INV_SNAP_KEY = "JCT_CACHE_INV_SNAP_2026";
 
     const TAB_PERM_MAP = {
@@ -795,6 +798,7 @@
       imeiCatalog: Object.create(null),
       inStockSerials: [],
       skuMatrixList: [],
+      stockAlerts: [],
       nextTrRef: "",
       nextPcRef: "",
       nextDefRef: "",
@@ -893,7 +897,7 @@
     }
 
     // =========================================================================
-    // SESSION & PIN AUTH (verifyHomeSessionPin kept locally due to different return type)
+    // SESSION & PIN AUTH
     // =========================================================================
     async function verifyHomeSessionPin(pin) {
       const clean = String(pin || "").trim();
@@ -1097,7 +1101,7 @@
           if (Array.isArray(snap.itemMasterRows)) state.itemMasterRows = snap.itemMasterRows;
 
           buildSkuLookupCatalog();
-          const computed = computeSystemSohSnapshot("", "2026-12-31");
+          const computed = computeSystemSohSnapshot("", "");
           state.skuMatrixList = computed.skuList;
           state.inStockSerials = computed.inStockSerials;
           state.imeiCatalog = computed.imeiToInfo;
@@ -1110,6 +1114,8 @@
           renderCompareTab();
           renderAgeTrackerTab();
           renderDefectiveTab();
+          calcReorderSuggestions();
+          renderReorderSuggestions();
         }
       } catch (_) {}
     }
@@ -1335,7 +1341,7 @@
     // =========================================================================
     // SYSTEM SOH & FIFO ENGINE (NULL-PROTOTYPE SAFE — ZERO PROTOTYPE COLLISION)
     // =========================================================================
-    function computeSystemSohSnapshot(startDate = "", endDate = "2026-12-31") {
+    function computeSystemSohSnapshot(startDate = "", endDate = "") {
       const branchNames = getBranchNames();
       const skuMap = Object.create(null);
       const imeiToInfo = Object.create(null);
@@ -1468,7 +1474,7 @@
         const s = ensureSku(code, grouped);
         if (!s) return;
         s.deliv += qty;
-        s.costSum += lineCost;
+        s.costSum = round2(s.costSum + lineCost);
         const cell = ensureBranchCell(s, origBr);
         if (cell) cell.deliv += qty;
       });
@@ -1521,8 +1527,8 @@
           branchSoh[b] = bSoh;
           totalSellable += bSoh;
         });
-        const avgCost = s.deliv > 0 ? s.costSum / s.deliv : 0;
-        return { ...s, soh: totalSellable, avgCost, sohCost: Math.max(0, totalSellable) * avgCost, branchSoh };
+        const avgCost = s.deliv > 0 ? round2(s.costSum / s.deliv) : 0;
+        return { ...s, soh: totalSellable, avgCost, sohCost: round2(Math.max(0, totalSellable) * avgCost), branchSoh };
       }).sort((a, b) => b.soh - a.soh);
 
       inStockSerials.sort((a, b) => b.ageDays - a.ageDays);
@@ -1540,7 +1546,7 @@
         await Promise.all([loadBranches(), loadLogisticsDeliveries(forceRefresh), loadSupabaseTables()]);
         persistInventoryCache();
         buildSkuLookupCatalog();
-        const snap = computeSystemSohSnapshot("", getManilaTodayStr());
+        const snap = computeSystemSohSnapshot("", "");
         state.skuMatrixList = snap.skuList;
         state.inStockSerials = snap.inStockSerials;
         state.imeiCatalog = snap.imeiToInfo;
@@ -1653,91 +1659,71 @@
     }
 
     // =========================================================================
-    // AUTO REORDER SUGGESTIONS ENGINE
+    // AUTO REORDER SUGGESTIONS ENGINE (PROTOTYPE-SAFE & PER-BRANCH ACCURATE)
     // =========================================================================
     function calcReorderSuggestions() {
       const locked = getLockedUserBranch(state.activeUser);
-      const leadTime = state.reorderLeadTime || 7;
-      const safetyDays = state.reorderSafetyDays || 3;
-      const lookbackDays = state.reorderLookbackDays || 30;
+      const leadTime = Math.max(1, Number(state.reorderLeadTime) || 7);
+      const safetyDays = Math.max(0, Number(state.reorderSafetyDays) || 3);
+      const lookbackDays = Math.max(7, Number(state.reorderLookbackDays) || 30);
       const cutoffDate = shiftDateStr(getManilaTodayStr(), -lookbackDays);
 
-      // Calculate daily sales velocity per SKU per branch from sales rows
-      const velocityMap = {}; // key: "BRANCH|CODE" -> { velocity, totalSold, daysWithSales }
+      const velocityMap = Object.create(null);
       state.salesRows.forEach(s => {
-        if (!s.isPhysical || !s.date) return;
-        if (s.date < cutoffDate) return;
+        if (!s.isPhysical || !s.date || s.date < cutoffDate) return;
         if (locked && s.branch !== locked) return;
-        const key = `${s.branch}|${s.model}`;
-        if (!velocityMap[key]) velocityMap[key] = { totalSold: 0, daysWithSales: new Set() };
-        velocityMap[key].totalSold += Math.abs(s.qty);
-        velocityMap[key].daysWithSales.add(s.date);
+        if (s.qty <= 0) return;
+        const code = (s.imeiKey && state.imeiCatalog[s.imeiKey]) ? state.imeiCatalog[s.imeiKey].code : s.model;
+        if (!code || !s.branch) return;
+        const key = `${s.branch}|${code}`;
+        if (!velocityMap[key]) velocityMap[key] = { totalSold: 0 };
+        velocityMap[key].totalSold += s.qty;
       });
 
-      // Convert to daily velocity
-      for (const [key, v] of Object.entries(velocityMap)) {
-        const uniqueDays = v.daysWithSales.size || 1;
-        v.velocity = round2(v.totalSold / uniqueDays);
-      }
-
-      // Build suggestions
       const suggestions = [];
-      const skuMap = {};
-      state.skuMatrixList.forEach(s => skuMap[s.code] = s);
-
       const branches = locked ? [locked] : getBranchNames();
 
       branches.forEach(branch => {
         state.skuMatrixList.forEach(s => {
-          if (locked && s.branchSoh && s.branchSoh[branch] === undefined) return;
-          const currentSoh = locked ? (s.branchSoh && s.branchSoh[branch] || 0) : s.soh;
-          if (currentSoh > 0 && !locked) {
-            // For all-branches view, use total SOH but only suggest if total is low
-            if (currentSoh > 5) return; // Only suggest if total SOH is very low
-          }
-
           const key = `${branch}|${s.code}`;
           const vel = velocityMap[key];
-          const dailyVelocity = vel ? vel.velocity : 0;
+          if (!vel || vel.totalSold <= 0) return;
 
+          const currentSoh = (s.branchSoh && s.branchSoh[branch]) || 0;
+          const dailyVelocity = vel.totalSold / lookbackDays;
           const reorderPoint = round2(dailyVelocity * (leadTime + safetyDays));
           const suggestedQty = Math.max(0, Math.ceil(reorderPoint - currentSoh));
 
           if (suggestedQty <= 0) return;
 
-          // Get unit cost
           const unitCost = s.avgCost || 0;
           const estCost = round2(suggestedQty * unitCost);
 
-          // Determine urgency
           let urgency = "LOW";
-          let urgencyCls = "text-slate-500";
-          if (currentSoh <= 0) { urgency = "CRITICAL"; urgencyCls = "text-rose-600 font-bold"; }
-          else if (currentSoh <= reorderPoint * 0.25) { urgency = "HIGH"; urgencyCls = "text-amber-700 font-bold"; }
-          else if (currentSoh <= reorderPoint * 0.5) { urgency = "MEDIUM"; urgencyCls = "text-amber-500 font-bold"; }
+          if (currentSoh <= 0) urgency = "CRITICAL";
+          else if (currentSoh <= reorderPoint * 0.25) urgency = "HIGH";
+          else if (currentSoh <= reorderPoint * 0.5) urgency = "MEDIUM";
 
           suggestions.push({
             code: s.code,
             grouped: s.grouped,
             branch,
             currentSoh,
-            dailyVelocity,
+            dailyVelocity: round2(dailyVelocity),
             reorderPoint,
             suggestedQty,
             unitCost,
             estCost,
-            urgency,
-            urgencyCls
+            urgency
           });
         });
       });
 
-      // Sort by urgency then by estimated cost descending
       const urgencyRank = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
       suggestions.sort((a, b) => {
         const ur = urgencyRank[a.urgency] - urgencyRank[b.urgency];
         if (ur !== 0) return ur;
-        return b.estCost - a.estCost;
+        return b.estCost - a.estCost || b.suggestedQty - a.suggestedQty;
       });
 
       state.reorderSuggestions = suggestions;
@@ -1745,14 +1731,11 @@
     }
 
     function renderReorderSuggestions() {
-      const locked = getLockedUserBranch(state.activeUser);
       const suggestions = state.reorderSuggestions;
-
       const container = $("tReorderSuggestions");
       const emptyEl = $("reorderEmpty");
       const createBtn = $("btnCreatePoFromReorder");
 
-      // Update KPIs
       const belowCount = suggestions.length;
       const totalUnits = suggestions.reduce((s, r) => s + r.suggestedQty, 0);
       const estValue = round2(suggestions.reduce((s, r) => s + r.estCost, 0));
@@ -1763,10 +1746,7 @@
       $("reorderTotalUnits").textContent = fmtInt(totalUnits);
       $("reorderBranches").textContent = fmtInt(branchesCovered);
 
-      // Show/hide create PO button
-      if (createBtn) {
-        createBtn.classList.toggle("hidden", belowCount === 0);
-      }
+      if (createBtn) createBtn.classList.toggle("hidden", belowCount === 0);
 
       if (!suggestions.length) {
         container.innerHTML = "";
@@ -1779,19 +1759,19 @@
         const map = {
           CRITICAL: "bg-rose-100 text-rose-700 font-bold",
           HIGH: "bg-amber-100 text-amber-700 font-bold",
-          MEDIUM: "bg-amber-50 text-amber-500",
-          LOW: "bg-slate-100 text-slate-500"
+          MEDIUM: "bg-amber-50 text-amber-600 font-semibold",
+          LOW: "bg-slate-100 text-slate-600"
         };
-        return `<span class="px-2 py-0.5 rounded-full text-[10px] ${map[u] || map.LOW}">${u}</span>`;
+        return `<span class="px-2 py-0.5 rounded-full text-[10px] ${map[u] || map.LOW}">${esc(u)}</span>`;
       };
 
-      container.innerHTML = suggestions.map(s => `
+      container.innerHTML = suggestions.slice(0, 250).map(s => `
         <tr class="hover:bg-slate-50 ${s.urgency === "CRITICAL" ? "bg-rose-50/50" : ""}">
           <td class="p-2.5 font-mono font-bold text-indigo-700">${esc(s.code)}</td>
           <td class="p-2.5 text-slate-700 truncate max-w-[200px]">${esc(s.grouped)}</td>
           <td class="p-2.5 text-center font-semibold text-slate-700">${esc(s.branch)}</td>
           <td class="p-2.5 text-right font-bold ${s.currentSoh <= 0 ? "text-rose-600" : "text-slate-900"}">${fmtInt(s.currentSoh)}</td>
-          <td class="p-2.5 text-right text-slate-500">${s.dailyVelocity.toFixed(1)}</td>
+          <td class="p-2.5 text-right text-slate-500">${s.dailyVelocity.toFixed(2)}/d</td>
           <td class="p-2.5 text-right font-semibold text-slate-600">${fmtInt(Math.ceil(s.reorderPoint))}</td>
           <td class="p-2.5 text-right font-bold text-indigo-700">${fmtInt(s.suggestedQty)}</td>
           <td class="p-2.5 text-right text-slate-600">${fmtCompactPhp(s.estCost)}</td>
@@ -1801,165 +1781,42 @@
           </td>
         </tr>
       `).join("");
-
-      container.querySelectorAll(".copy-reorder-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const [code, branch, qty] = btn.dataset.reorder.split("|");
-          const text = `${code}|${branch}|${qty}`;
-          copyTextSafe(text, `Copied ${code} reorder suggestion`);
-        });
-      });
     }
 
     // =========================================================================
-    // AUTOMATED STOCK ALERTS ENGINE
+    // AUTOMATED STOCK ALERTS ENGINE (CRASH-SAFE)
     // =========================================================================
     function generateStockAlerts() {
       const locked = getLockedUserBranch(state.activeUser);
-      const today = getManilaTodayStr();
       const alerts = [];
 
-      // 1. Negative SOH SKUs (oversold)
       state.skuMatrixList.forEach(s => {
         if (locked) {
           const bSoh = (s.branchSoh && s.branchSoh[locked]) || 0;
           if (bSoh < 0) {
-            alerts.push({
-              type: "NEGATIVE_SOH",
-              severity: "CRITICAL",
-              code: s.code,
-              grouped: s.grouped,
-              branch: locked,
-              qty: bSoh,
-              message: `NEGATIVE SOH: ${s.code} (${s.grouped}) at ${locked} — ${Math.abs(bSoh)} units oversold. Immediate PO/receive needed.`
-            });
+            alerts.push({ type: "NEGATIVE_SOH", severity: "CRITICAL", code: s.code, branch: locked, qty: bSoh });
+          } else if (bSoh >= 1 && bSoh <= 2) {
+            alerts.push({ type: "LOW_STOCK", severity: "WARNING", code: s.code, branch: locked, qty: bSoh });
           }
-        } else if (s.soh < 0) {
-          alerts.push({
-            type: "NEGATIVE_SOH",
-            severity: "CRITICAL",
-            code: s.code,
-            grouped: s.grouped,
-            branch: "ALL",
-            qty: s.soh,
-            message: `NEGATIVE SOH: ${s.code} (${s.grouped}) across all branches — ${Math.abs(s.soh)} units oversold.`
-          });
-        }
-      });
-
-      // 2. Low stock (1-2 units sellable)
-      state.skuMatrixList.forEach(s => {
-        if (locked) {
-          const bSoh = (s.branchSoh && s.branchSoh[locked]) || 0;
-          if (bSoh >= 1 && bSoh <= 2) {
-            alerts.push({
-              type: "LOW_STOCK",
-              severity: "WARNING",
-              code: s.code,
-              grouped: s.grouped,
-              branch: locked,
-              qty: bSoh,
-              message: `LOW STOCK: ${s.code} (${s.grouped}) at ${locked} — only ${bSoh} unit(s) sellable.`
-            });
+        } else {
+          if (s.soh < 0) {
+            alerts.push({ type: "NEGATIVE_SOH", severity: "CRITICAL", code: s.code, branch: "ALL", qty: s.soh });
+          } else if (s.soh >= 1 && s.soh <= 2) {
+            alerts.push({ type: "LOW_STOCK", severity: "WARNING", code: s.code, branch: "ALL", qty: s.soh });
           }
-        } else if (s.soh >= 1 && s.soh <= 2) {
-          alerts.push({
-            type: "LOW_STOCK",
-            severity: "WARNING",
-            code: s.code,
-            grouped: s.grouped,
-            branch: "ALL",
-            qty: s.soh,
-            message: `LOW STOCK: ${s.code} (${s.grouped}) — only ${s.soh} unit(s) sellable across all branches.`
-          });
         }
       });
 
-      // 3. FIFO aging — near 6 months (150-179 days)
-      state.inStockSerials.forEach(u => {
-        if (locked && u.branch !== locked) return;
-        if (u.ageDays >= 150 && u.ageDays < 180) {
-          alerts.push({
-            type: "FIFO_NEAR_6MO",
-            severity: "WARNING",
-            code: u.code,
-            grouped: u.grouped,
-            imei: u.imei,
-            branch: u.branch,
-            ageDays: u.ageDays,
-            message: `FIFO PRIORITY: IMEI ${u.imei} (${u.code}) at ${u.branch} is ${u.ageDays} days old — sell within ${180 - u.ageDays} days!`
-          });
-        }
-      });
-
-      // 4. FIFO aging — over 6 months (180+ days)
       state.inStockSerials.forEach(u => {
         if (locked && u.branch !== locked) return;
         if (u.ageDays >= 180) {
-          alerts.push({
-            type: "FIFO_OVER_6MO",
-            severity: "CRITICAL",
-            code: u.code,
-            grouped: u.grouped,
-            imei: u.imei,
-            branch: u.branch,
-            ageDays: u.ageDays,
-            message: `EXPIRED STOCK: IMEI ${u.imei} (${u.code}) at ${u.branch} is ${u.ageDays} days old — past 6-month limit!`
-          });
-        }
-      });
-
-      // 5. Pending transfers needing approval
-      state.transfersRows.forEach(t => {
-        if (t.status === "PENDING_APPROVAL") {
-          if (!locked || t.fromBranch === locked || t.toBranch === locked) {
-            alerts.push({
-              type: "TRANSFER_PENDING",
-              severity: "INFO",
-              code: t.code,
-              branch: t.fromBranch,
-              toBranch: t.toBranch,
-              qty: t.qty,
-              message: `TRANSFER PENDING: ${t.qty}x ${t.code} (${t.fromBranch} → ${t.toBranch}) awaits approval.`
-            });
-          }
+          alerts.push({ type: "FIFO_OVER_6MO", severity: "CRITICAL", code: u.code, imei: u.imei, branch: u.branch, ageDays: u.ageDays });
+        } else if (u.ageDays >= 150) {
+          alerts.push({ type: "FIFO_NEAR_6MO", severity: "WARNING", code: u.code, imei: u.imei, branch: u.branch, ageDays: u.ageDays });
         }
       });
 
       state.stockAlerts = alerts;
-
-      // Render alert badge on FIFO pill
-      const fifoPill = $("fifoAlertPill");
-      const critCount = alerts.filter(a => a.severity === "CRITICAL").length;
-      const warnCount = alerts.filter(a => a.severity === "WARNING").length;
-      if (fifoPill) {
-        const total = critCount + warnCount;
-        if (total > 0) {
-          $("fifoAlertText").textContent = `${fmtInt(total)} Alert${total === 1 ? "" : "s"} (${fmtInt(critCount)} Critical • ${fmtInt(warnCount)} Warning)`;
-          fifoPill.classList.remove("hidden");
-        } else {
-          fifoPill.classList.add("hidden");
-        }
-      }
-
-      // Also add to notifications list if user is signed in
-      if (state.activeUser) {
-        const existingPinReset = state.notificationsList.filter(n => n.category === "STOCK_ALERT").length;
-        // Replace existing stock alert notifications
-        state.notificationsList = state.notificationsList.filter(n => n.category !== "STOCK_ALERT");
-        alerts.forEach((a, idx) => {
-          state.notificationsList.push({
-            nid: `stock_alert_${idx}`,
-            category: "STOCK_ALERT",
-            badge: a.severity === "CRITICAL" ? "🚨 CRITICAL" : "⚠️ WARNING",
-            badgeCls: a.severity === "CRITICAL" ? "bg-rose-600 text-white" : "bg-amber-600 text-white",
-            cardCls: a.severity === "CRITICAL" ? "bg-rose-50/80 border-rose-300 hover:border-rose-500" : "bg-amber-50/80 border-amber-300 hover:border-amber-500",
-            title: a.message,
-            sub: `${a.type} • ${a.branch || "All Branches"}`,
-            severity: a.severity
-          });
-        });
-      }
     }
 
     // =========================================================================
@@ -2123,9 +1980,10 @@
       }
     }
 
-    async function approveTransfer(trId) {
+    async function approveTransfer(trId, btnEl) {
       if (!hasPermission(state.activeUser, "inv_approve_transfer")) { toast("Not authorized to approve transfers."); return; }
       const approver = state.activeUser?.name || "APPROVER";
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = "..."; }
       try {
         await sbFetch(`stock_transfers?id=eq.${encodeURIComponent(trId)}`, {
           method: "PATCH",
@@ -2136,6 +1994,8 @@
         toast("🚚 Transfer Approved! Stock deducted from source branch & marked IN TRANSIT.");
       } catch (err) {
         toast("Approve failed: " + (err.message || "SQL Error"));
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = "Approve"; }
       }
     }
 
@@ -2154,6 +2014,8 @@
       if (!trId) return;
       const reason = $("inRejectTransferReason").value.trim() || "Rejected by approver";
       const approver = state.activeUser?.name || "APPROVER";
+      const btn = $("btnConfirmRejectTransfer");
+      if (btn) btn.disabled = true;
       try {
         await sbFetch(`stock_transfers?id=eq.${encodeURIComponent(trId)}`, {
           method: "PATCH",
@@ -2166,12 +2028,15 @@
         toast("❌ Stock transfer request rejected.");
       } catch (err) {
         toast("Reject failed: " + (err.message || "SQL Error"));
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
-    async function confirmReceiveTransfer(trId) {
+    async function confirmReceiveTransfer(trId, btnEl) {
       if (!hasPermission(state.activeUser, "inv_receive_transfer")) { toast("Not authorized to confirm receipt."); return; }
       const receiver = state.activeUser?.name || "RECEIVER";
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = "..."; }
       try {
         await sbFetch(`stock_transfers?id=eq.${encodeURIComponent(trId)}`, {
           method: "PATCH",
@@ -2182,10 +2047,13 @@
         toast("✅ Transfer physically received! Unit added to branch SOH & marked AVAILABLE.");
       } catch (err) {
         toast("Confirm receipt failed: " + (err.message || "SQL Error"));
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = "📥 Confirm Received"; }
       }
     }
 
-    async function deleteTransfer(trId) {
+    async function deleteTransfer(trId, btnEl) {
+      if (btnEl) btnEl.disabled = true;
       try {
         await sbFetch(`stock_transfers?id=eq.${encodeURIComponent(trId)}`, { method: "DELETE" });
         state.armedDeleteKey = "";
@@ -2193,6 +2061,8 @@
         toast("Transfer record deleted.");
       } catch (err) {
         toast("Delete failed: " + (err.message || "SQL Error"));
+      } finally {
+        if (btnEl) btnEl.disabled = false;
       }
     }
 
@@ -2321,7 +2191,8 @@
           const code = sanitizeExcelCell(row[cCode]).toUpperCase();
           const rawQty = row[cQty];
           if (!code || rawQty === "" || rawQty === null || rawQty === undefined) continue;
-          const qty = Math.max(0, Math.round(Number(rawQty) || 0));
+          const cleanQtyNum = Number(String(rawQty).replace(/,/g, "").trim());
+          const qty = Math.max(0, Math.round(Number.isFinite(cleanQtyNum) ? cleanQtyNum : 0));
           const imei = cImei > -1 ? sanitizeExcelCell(row[cImei]).toUpperCase() : "";
           const model = (cMod > -1 && row[cMod]) ? sanitizeExcelCell(row[cMod]).toUpperCase() : (state.skuCatalog[code]?.grouped || code);
           const rem = cRem > -1 ? sanitizeExcelCell(row[cRem]) : "";
@@ -2398,8 +2269,9 @@
       }
     }
 
-    async function deletePCountRow(id) {
+    async function deletePCountRow(id, btnEl) {
       if (!hasPermission(state.activeUser, "inv_pcount")) { toast("Not authorized to delete P.Count entries."); return; }
+      if (btnEl) btnEl.disabled = true;
       try {
         await sbFetch(`physical_counts?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
         state.armedDeleteKey = "";
@@ -2407,6 +2279,8 @@
         toast("Physical count row deleted.");
       } catch (err) {
         toast("Delete failed: " + (err.message || "SQL Error"));
+      } finally {
+        if (btnEl) btnEl.disabled = false;
       }
     }
 
@@ -2672,8 +2546,9 @@
       }
     }
 
-    async function deleteDefectiveRow(id) {
+    async function deleteDefectiveRow(id, btnEl) {
       if (!hasPermission(state.activeUser, "inv_defective")) { toast("Not authorized to delete defective units."); return; }
+      if (btnEl) btnEl.disabled = true;
       try {
         await sbFetch(`defective_units?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
         state.armedDeleteKey = "";
@@ -2681,6 +2556,8 @@
         toast("Defective record deleted.");
       } catch (err) {
         toast("Delete failed: " + (err.message || "SQL Error"));
+      } finally {
+        if (btnEl) btnEl.disabled = false;
       }
     }
 
@@ -2738,6 +2615,10 @@
         name = "JCT_Defective_RMA";
         headers = ["REF","DATE","BRANCH","EXACT_CODE","MODEL","IMEI","QTY","ISSUE","STATUS","RMA"];
         rows = state.defectiveRows.map(d => [d.txnRef, d.date, d.branch, d.code, d.grouped, d.imei, d.qty, d.issue, d.status, d.rma]);
+      } else if (state.activeTab === "reorder") {
+        name = "JCT_Reorder_Suggestions";
+        headers = ["EXACT_CODE","MODEL","BRANCH","BRANCH_SOH","DAILY_VELOCITY","REORDER_POINT","SUGGESTED_QTY","EST_COST","URGENCY"];
+        rows = state.reorderSuggestions.map(s => [s.code, s.grouped, s.branch, s.currentSoh, s.dailyVelocity, Math.ceil(s.reorderPoint), s.suggestedQty, s.estCost, s.urgency]);
       } else {
         name = "JCT_Sellable_SOH";
         headers = ["EXACT_CODE","MODEL",...branchNames,"TOTAL_SOH","EST_COST"];
@@ -2776,20 +2657,27 @@
     async function initInventoryModule() {
       if (window.__JCT_INVENTORY_INIT__) return;
       window.__JCT_INVENTORY_INIT__ = true;
+      if (typeof refreshIcons !== "function" || typeof sbFetch !== "function") {
+        const syncEl = document.getElementById("syncText");
+        if (syncEl) syncEl.textContent = "Missing jct-shared.js — open via local server inside titanium-portal-2026";
+        const guard = document.getElementById("authGuardOverlay");
+        if (guard) guard.classList.remove("hidden");
+        return;
+      }
       refreshIcons();
 
       const ok = await initInheritedSession();
       if (!ok) return;
 
-      // Handle cross-page navigation from Home notifications (e.g., stock alert click)
-      const navTo = sessionStorage.getItem("JCT_NAV_TO");
-      const navTab = sessionStorage.getItem("JCT_NAV_TAB");
-      if (navTo === "inventory.html" && navTab) {
-        sessionStorage.removeItem("JCT_NAV_TO");
-        sessionStorage.removeItem("JCT_NAV_TAB");
-        // Defer tab switch until after sync completes
-        setTimeout(() => switchTab(navTab), 500);
-      }
+      try {
+        const navTo = sessionStorage.getItem("JCT_NAV_TO");
+        const navTab = sessionStorage.getItem("JCT_NAV_TAB");
+        if (navTo === "inventory.html" && navTab) {
+          sessionStorage.removeItem("JCT_NAV_TO");
+          sessionStorage.removeItem("JCT_NAV_TAB");
+          setTimeout(() => switchTab(navTab), 300);
+        }
+      } catch (_) {}
 
       const today = getManilaTodayStr();
       $("trDate").value = today;
@@ -2823,13 +2711,20 @@
         copyTextSafe(lines.join("\n"), `Copied ${sku.code} branch stock for Viber!`);
       });
 
+      $("tReorderSuggestions").addEventListener("click", e => {
+        const btn = e.target.closest(".copy-reorder-btn");
+        if (!btn) return;
+        const [code, branch, qty] = (btn.dataset.reorder || "").split("|");
+        if (code) copyTextSafe(`${code} | ${branch} | Order Qty: ${qty}`, `Copied ${code} reorder suggestion!`);
+      });
+
       $("tTransfers").addEventListener("click", e => {
         const apprBtn = e.target.closest(".tr-appr-btn");
-        if (apprBtn) { approveTransfer(apprBtn.dataset.apprid); return; }
+        if (apprBtn) { approveTransfer(apprBtn.dataset.apprid, apprBtn); return; }
         const rejBtn = e.target.closest(".tr-rej-btn");
         if (rejBtn) { openRejectTransferModal(rejBtn.dataset.rejid); return; }
         const rcvBtn = e.target.closest(".tr-rcv-btn");
-        if (rcvBtn) { confirmReceiveTransfer(rcvBtn.dataset.rcvid); return; }
+        if (rcvBtn) { confirmReceiveTransfer(rcvBtn.dataset.rcvid, rcvBtn); return; }
         const delBtn = e.target.closest(".tr-del-btn");
         if (delBtn) {
           const key = `tr_${delBtn.dataset.deltr}`;
@@ -2837,9 +2732,10 @@
             state.armedDeleteKey = key;
             delBtn.textContent = "Confirm?";
             delBtn.className = "tr-del-btn px-1.5 py-1 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer";
+            setTimeout(() => { if (state.armedDeleteKey === key) { state.armedDeleteKey = ""; renderTransfersTab(); } }, 3500);
             return;
           }
-          deleteTransfer(delBtn.dataset.deltr);
+          deleteTransfer(delBtn.dataset.deltr, delBtn);
         }
       });
 
@@ -2851,9 +2747,10 @@
           state.armedDeleteKey = key;
           delBtn.textContent = "Confirm?";
           delBtn.className = "pc-del-btn px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer";
+          setTimeout(() => { if (state.armedDeleteKey === key) { state.armedDeleteKey = ""; renderPCountsTab(); } }, 3500);
           return;
         }
-        deletePCountRow(delBtn.dataset.delpc);
+        deletePCountRow(delBtn.dataset.delpc, delBtn);
       });
 
       $("tDefective").addEventListener("change", e => {
@@ -2868,9 +2765,10 @@
           state.armedDeleteKey = key;
           delBtn.textContent = "Confirm?";
           delBtn.className = "def-del-btn px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer";
+          setTimeout(() => { if (state.armedDeleteKey === key) { state.armedDeleteKey = ""; renderDefectiveTab(); } }, 3500);
           return;
         }
-        deleteDefectiveRow(delBtn.dataset.deldef);
+        deleteDefectiveRow(delBtn.dataset.deldef, delBtn);
       });
 
       $("fSohStatus").addEventListener("change", e => { state.sohStatusFilter = e.target.value; renderSohTab(); });
@@ -2937,19 +2835,19 @@
       $("btnSaveDefective").addEventListener("click", submitDefectiveUnit);
       $("fDefSearch").addEventListener("input", debounce(e => { state.defSearch = e.target.value; renderDefectiveTab(); }, 180));
 
-      // Reorder Suggestions event listeners
-      $("btnCalcReorder").addEventListener("click", () => {
+      const refreshReorder = () => {
         state.reorderLeadTime = Math.max(1, Math.round(Number($("reorderLeadTime").value) || 7));
         state.reorderSafetyDays = Math.max(0, Math.round(Number($("reorderSafetyDays").value) || 3));
         state.reorderLookbackDays = Math.max(7, Math.round(Number($("reorderLookbackDays").value) || 30));
         calcReorderSuggestions();
         renderReorderSuggestions();
-      });
-      $("reorderLeadTime").addEventListener("change", e => { state.reorderLeadTime = Math.max(1, Math.round(Number(e.target.value) || 7)); });
-      $("reorderSafetyDays").addEventListener("change", e => { state.reorderSafetyDays = Math.max(0, Math.round(Number(e.target.value) || 3)); });
-      $("reorderLookbackDays").addEventListener("change", e => { state.reorderLookbackDays = Math.max(7, Math.round(Number(e.target.value) || 30)); });
+      };
+      $("btnCalcReorder").addEventListener("click", refreshReorder);
+      $("reorderLeadTime").addEventListener("change", refreshReorder);
+      $("reorderSafetyDays").addEventListener("change", refreshReorder);
+      $("reorderLookbackDays").addEventListener("change", refreshReorder);
       $("btnCreatePoFromReorder").addEventListener("click", () => {
-        const lines = state.reorderSuggestions.map(s => `${s.code}|${s.branch}|${s.suggestedQty}`).join("\n");
+        const lines = state.reorderSuggestions.map(s => `${s.code} | ${s.branch} | Order Qty: ${s.suggestedQty}`).join("\n");
         const text = `REORDER SUGGESTIONS (${getManilaTodayStr()})\nLead Time: ${state.reorderLeadTime}d | Safety: ${state.reorderSafetyDays}d\n\n${lines}`;
         copyTextSafe(text, "Reorder suggestions copied to clipboard!");
       });

@@ -67,7 +67,7 @@
           <span>Reload Table</span>
         </button>
 
-        <button id="btnBackupRestore" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-xs transition cursor-pointer" title="Backup &amp; Restore All Portal Data">
+        <button id="btnBackupRestore" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-xs transition cursor-pointer" title="Owner Only: Backup &amp; Restore All Portal Data">
           <i data-lucide="database" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Backup / Restore</span>
         </button>
@@ -140,13 +140,14 @@
         </div>
 
         <!-- Bulk Action Toolbar -->
-        <div id="bulkActionBar" class="hidden mb-3 flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3">
+        <div id="bulkActionBar" class="hidden px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-indigo-50/70">
           <div class="flex items-center gap-2">
-            <span class="text-[10px] font-bold text-slate-500">Selected:</span>
-            <span id="bulkSelectedCount" class="text-[11px] font-extrabold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">0</span>
+            <span class="text-[11px] font-bold text-slate-600">Selected:</span>
+            <span id="bulkSelectedCount" class="text-[11px] font-extrabold text-indigo-800 bg-white border border-indigo-200 px-2.5 py-0.5 rounded-full">0</span>
+            <button id="bulkClearBtn" type="button" class="text-[11px] font-bold text-slate-500 hover:text-slate-800 underline cursor-pointer">Clear</button>
           </div>
-          <div class="flex items-center gap-2">
-            <select id="bulkStatusAction" class="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold hidden">
+          <div class="flex items-center gap-2 flex-wrap">
+            <select id="bulkStatusAction" class="hidden bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold">
               <option value="">Change Status To...</option>
               <option value="ACTIVE">ACTIVE</option>
               <option value="VOIDED">VOIDED</option>
@@ -158,8 +159,8 @@
               <option value="COMPLETED">COMPLETED</option>
               <option value="REJECTED">REJECTED</option>
             </select>
-            <button id="bulkApplyBtn" class="hidden px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold cursor-pointer">Apply</button>
-            <button id="bulkDeleteBtn" class="hidden px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold cursor-pointer">Delete Selected</button>
+            <button id="bulkApplyBtn" type="button" class="hidden px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold cursor-pointer">Apply</button>
+            <button id="bulkDeleteBtn" type="button" class="hidden px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold cursor-pointer">Delete Selected</button>
           </div>
         </div>
 
@@ -242,11 +243,11 @@
   <div id="backupRestoreModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between gap-2">
-        <div>
+        <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-xl bg-indigo-500 flex items-center justify-center shrink-0">
-            <i data-lucide="database" class="w-5 h-5 text-white"></i>
+            <i data-lucide="database" class="w-4 h-4 text-white"></i>
           </div>
-          <h3 class="text-sm sm:text-base font-extrabold mt-1">Backup &amp; Restore Portal Data</h3>
+          <h3 class="text-sm sm:text-base font-extrabold">Backup &amp; Restore Portal Data</h3>
         </div>
         <button id="btnCloseBackupRestore" type="button" class="p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer">
           <i data-lucide="x" class="w-5 h-5"></i>
@@ -260,16 +261,16 @@
             <h4 class="text-xs font-extrabold text-slate-900 uppercase">📥 Create Backup</h4>
             <span class="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">Owner Only</span>
           </div>
-          <p class="text-xs text-slate-600 mb-3">Downloads a JSON snapshot of all 18 Supabase tables. Includes transactions, users, branches, announcements, and portal links.</p>
+          <p class="text-xs text-slate-600">Downloads a JSON snapshot of all 18 Supabase tables (transactions, users, branches, announcements, and portal links).</p>
           <div class="flex items-center gap-2">
-            <button id="btnCreateBackup" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
+            <button id="btnCreateBackup" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
               <i data-lucide="download" class="w-4 h-4"></i>
               <span>Create &amp; Download Backup</span>
             </button>
             <span id="backupStatusText" class="hidden text-xs text-slate-500 animate-pulse">Preparing backup...</span>
           </div>
           <div id="backupPreview" class="hidden mt-3 p-3 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-800 space-y-1">
-            <div class="flex items-center gap-1 text-[10px] font-bold uppercase text-blue-900">Backup Contents:</div>
+            <div class="text-[10px] font-bold uppercase text-blue-900">Backup Contents:</div>
             <div id="backupTableList" class="text-[10px] text-blue-700 flex flex-wrap gap-1"></div>
           </div>
         </div>
@@ -278,40 +279,35 @@
         <div class="bg-amber-50 rounded-xl border border-amber-200 p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <h4 class="text-xs font-extrabold text-slate-900 uppercase">📤 Restore from Backup</h4>
-            <span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">⚠️ Overwrites Data</span>
+            <span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">⚠️ Upserts Existing Rows</span>
           </div>
-          <p class="text-xs text-slate-600 mb-3">Upload a previously downloaded JSON backup file. This will replace all existing data in the selected tables. Use with caution.</p>
+          <p class="text-xs text-slate-600">Upload a previously downloaded JSON backup file. Matching primary keys will be updated and missing records will be inserted.</p>
           <div class="space-y-2">
             <input id="backupRestoreFile" type="file" accept=".json" class="hidden" />
-            <div class="flex items-center gap-2">
-              <button id="btnPickBackupFile" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-amber-800 border border-amber-300 text-xs font-extrabold cursor-pointer">
+            <div class="flex items-center gap-2 flex-wrap">
+              <button id="btnPickBackupFile" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-amber-800 border border-amber-300 text-xs font-extrabold cursor-pointer">
                 <i data-lucide="upload" class="w-4 h-4"></i>
                 <span id="backupFileLabel">Choose Backup File</span>
               </button>
-              <button id="btnRestoreBackup" type="button" class="hidden px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
+              <button id="btnRestoreBackup" type="button" class="hidden inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
                 <i data-lucide="upload" class="w-4 h-4"></i>
                 <span>Restore Backup</span>
               </button>
             </div>
           </div>
           <div id="restorePreview" class="hidden mt-3 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 space-y-1">
-            <div class="flex items-center gap-1 text-[10px] font-bold uppercase text-amber-900">Tables to Restore:</div>
+            <div class="text-[10px] font-bold uppercase text-amber-900">Tables to Restore:</div>
             <div id="restoreTableList" class="text-[10px] text-amber-700 flex flex-wrap gap-1"></div>
           </div>
         </div>
 
         <!-- WARNING -->
-        <div class="rounded-xl border border-rose-200 bg-rose-50 p-3 space-y-2">
-          <div class="flex items-start gap-2">
-            <span class="text-rose-600 shrink-0">⚠️</span>
-            <div class="text-xs text-rose-800 space-y-1">
-              <div class="font-bold">Important Notes:</div>
-              <div class="text-[10px]">• Backups include all table data as of the export time.</div>
-              <div class="text-[10px]">• Restore will INSERT or UPDATE records by their primary key.</div>
-              <div class="text-[10px]">• Only System Control Owner (pin 2026 / id 1) can perform backup &amp; restore.</div>
-              <div class="text-[10px]">• Download a backup before making bulk changes.</div>
-            </div>
-          </div>
+        <div class="rounded-xl border border-rose-200 bg-rose-50 p-3 space-y-1 text-xs text-rose-800">
+          <div class="font-bold">⚠️ Important Notes:</div>
+          <div class="text-[10px]">• Backups include all 18 tables as of the export timestamp.</div>
+          <div class="text-[10px]">• Restore uses PostgREST Upsert (updates matching primary keys and inserts missing records).</div>
+          <div class="text-[10px]">• Only the System Control Owner can perform backup &amp; restore.</div>
+          <div class="text-[10px]">• Always download a fresh backup before making bulk changes.</div>
         </div>
       </div>
 
@@ -328,9 +324,12 @@
   <script src="jct-shared.js"></script>
   <script>
     // =========================================================================
-    // CONFIG — MODULE 5: SYSTEM CONTROL (SPEED UPGRADE + OWNER-ONLY GROUPS 1&3)
+    // CONFIG — MODULE 5: SYSTEM CONTROL (FIXED & HARDENED)
     // =========================================================================
     const CACHE_SYS_LOOKUPS_KEY = "JCT_CACHE_SYS_LOOKUPS_2026";
+    const DEFAULT_BRANCHES = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.BRANCHES) || ["SES MEGA","SES GC","AYALA","SES CALOOCAN","TMEI MEGA","TMEI GC","ONLINE","SPS SAN PEDRO"];
+    const DEFAULT_MOPS = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.MOPS) || ["CASH","CREDIT CARD","DEBIT CARD","GCASH","MAYA","QRPH","HOME CREDIT","SALMON / BILLEASE","BANK TRANSFER","CHECK / VOUCHER","FREEBIE / 0 TENDER"];
+    const DEFAULT_BRANDS = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.BRANDS) || ["SAMSUNG CLPHONES","SAMSUNG TABLETS","SAMSUNG WEARABLES","SAMSUNG ACCS","SAMSUNG CARE+","PRE-ORDER","MULTI-BRAND","FREEBIE / FOC","COLLECTION / AR"];
 
     const ACCESS_TREE_MODULES = [
       {
@@ -400,20 +399,22 @@
       activeUser: null,
       activeTableKey: "dsr_2026",
       rows: [],
-      dirtyMap: {},
+      dirtyMap: Object.create(null),
       searchQuery: "",
       extraFilter: "ALL",
-      branches: [...FALLBACK_BRANCHES],
-      mops: [...FALLBACK_MOPS],
-      brands: [...FALLBACK_BRANDS],
+      branches: [...DEFAULT_BRANCHES],
+      mops: [...DEFAULT_MOPS],
+      brands: [...DEFAULT_BRANDS],
       modalMode: "CREATE",
       modalPk: null,
       armedDeletePk: "",
+      armedBulkDelete: false,
+      armedRestore: false,
       selectedPks: new Set()
     };
 
     // =========================================================================
-    // OWNER-ONLY VISIBILITY FOR GROUP 1 & GROUP 3 (FIX #4)
+    // OWNER-ONLY VISIBILITY FOR GROUP 1 & GROUP 3
     // =========================================================================
     function isPrimaryOwner() {
       const u = state.activeUser;
@@ -436,7 +437,6 @@
     function getVisibleTableSchemas() {
       const all = getTableSchemas();
       if (isPrimaryOwner()) return all;
-      // Non-owner users ONLY see Group 2 ("2. Users, Branches & Dropdowns")
       const filtered = {};
       Object.entries(all).forEach(([k, cfg]) => {
         if (cfg.group === "2. Users, Branches & Dropdowns") {
@@ -460,6 +460,8 @@
       dot.className = "w-1.5 h-1.5 rounded-full " + dCls;
     }
 
+    // =========================================================================
+    // LOOKUP LIST CACHE & REFRESH
     // =========================================================================
     function hydrateLookupsFromCache() {
       try {
@@ -855,7 +857,7 @@
         state.activeTableKey = entries[0][0];
       }
 
-      const groups = {};
+      const groups = Object.create(null);
       entries.forEach(([key, cfg]) => {
         if (!groups[cfg.group]) groups[cfg.group] = [];
         groups[cfg.group].push({ key, ...cfg });
@@ -882,6 +884,15 @@
       });
     }
 
+    function resetBulkArmState() {
+      state.armedBulkDelete = false;
+      const delBtn = $("bulkDeleteBtn");
+      if (delBtn) {
+        delBtn.textContent = "Delete Selected";
+        delBtn.className = "px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold cursor-pointer" + (state.selectedPks.size === 0 ? " hidden" : "");
+      }
+    }
+
     async function selectTable(tableKey) {
       const schemas = getVisibleTableSchemas();
       const allSchemas = getTableSchemas();
@@ -894,12 +905,15 @@
         return;
       }
       state.activeTableKey = tableKey;
-      state.dirtyMap = {};
+      state.dirtyMap = Object.create(null);
+      state.selectedPks.clear();
       state.searchQuery = "";
       state.extraFilter = "ALL";
       state.armedDeletePk = "";
+      resetBulkArmState();
       if ($("inTableSearch")) $("inTableSearch").value = "";
       updateSaveAllDirtyBtn();
+      updateBulkActionBar();
       renderTableDirectory();
       await loadActiveTable(false);
     }
@@ -945,7 +959,9 @@
         }
 
         state.rows = rows;
-        state.dirtyMap = {};
+        state.dirtyMap = Object.create(null);
+        state.selectedPks.clear();
+        resetBulkArmState();
         updateSaveAllDirtyBtn();
         $("tableMissingNotice").classList.add("hidden");
         $("gridScrollWrap").classList.remove("hidden");
@@ -1011,41 +1027,45 @@
       const cfg = getVisibleTableSchemas()[state.activeTableKey];
       if (!cfg) return;
       const visible = getFilteredRows();
+      const pageRows = visible.slice(0, 250);
       $("activeRowCountPill").textContent = `${visible.length.toLocaleString("en-PH")} rows`;
 
+      const showCheckbox = !cfg.readOnly;
       $("tHead").innerHTML = `<tr>
-        <th class="p-2.5 text-center">
-          <input type="checkbox" id="gridSelectAll" class="w-4 h-4 rounded border-slate-300 text-teal-600 cursor-pointer" />
-        </th>
+        ${showCheckbox ? `<th class="p-2.5 text-center w-10">
+          <input type="checkbox" id="gridSelectAll" class="w-4 h-4 rounded border-slate-300 text-teal-600 cursor-pointer" title="Select all visible rows" />
+        </th>` : ""}
         ${cfg.columns.map(c => `<th class="p-2.5">${esc(c.label)}</th>`).join("")}
         ${!cfg.readOnly ? `<th class="p-2.5 text-right sticky right-0 bg-slate-900 z-20">Actions</th>` : ""}
       </tr>`;
 
-      // Select-all handler
       const selectAllChk = $("gridSelectAll");
       if (selectAllChk) {
-        selectAllChk.checked = visible.length > 0 && visible.every(r => state.selectedPks.has(String(r[cfg.pk])));
+        selectAllChk.checked = pageRows.length > 0 && pageRows.every(r => state.selectedPks.has(String(r[cfg.pk])));
         selectAllChk.onchange = () => {
-          visible.forEach(r => {
+          pageRows.forEach(r => {
             const pk = String(r[cfg.pk]);
-            if (selectAllChk.checked) state.selectedPks.add(pk); else state.selectedPks.delete(pk);
+            if (selectAllChk.checked) state.selectedPks.add(pk);
+            else state.selectedPks.delete(pk);
           });
+          resetBulkArmState();
           renderEditableGrid();
           updateBulkActionBar();
         };
       }
 
-      if (!visible.length) {
-        const span = cfg.columns.length + (cfg.readOnly ? 0 : 1) + 1;
+      if (!pageRows.length) {
+        const span = cfg.columns.length + (showCheckbox ? 1 : 0) + (cfg.readOnly ? 0 : 1);
         $("tBody").innerHTML = `<tr><td colspan="${span}" class="p-8 text-center text-slate-400 italic">No records found in <strong>${esc(state.activeTableKey)}</strong> for the active filter.</td></tr>`;
+        updateBulkActionBar();
         return;
       }
 
-      $("tBody").innerHTML = visible.slice(0, 250).map(row => {
+      $("tBody").innerHTML = pageRows.map(row => {
         const pkStr = String(row[cfg.pk]);
         const dirtyObj = state.dirtyMap[pkStr] || {};
         const isDirty = Object.keys(dirtyObj).length > 0;
-        const selected = state.selectedPks.has(pkStr);
+        const selected = showCheckbox && state.selectedPks.has(pkStr);
 
         const cells = cfg.columns.map(col => {
           const curVal = dirtyObj[col.key] !== undefined ? dirtyObj[col.key] : row[col.key];
@@ -1085,6 +1105,10 @@
           </td>`;
         }).join("");
 
+        const chkCell = showCheckbox
+          ? `<td class="p-1.5 text-center"><input type="checkbox" data-rowpk="${esc(pkStr)}" class="row-select-chk w-4 h-4 rounded border-slate-300 text-teal-600 cursor-pointer" ${selected ? "checked" : ""} /></td>`
+          : "";
+
         const actionCell = cfg.readOnly ? "" : `
           <td class="p-1.5 text-right sticky right-0 bg-white/95 border-l border-slate-100 space-x-1">
             <button type="button" data-savepk="${esc(pkStr)}" class="row-save-btn ${isDirty ? "" : "hidden"} px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-extrabold cursor-pointer">Save</button>
@@ -1092,7 +1116,7 @@
             ${cfg.allowDelete ? `<button type="button" data-delpk="${esc(pkStr)}" class="row-del-btn px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold cursor-pointer">Del</button>` : ""}
           </td>`;
 
-        return `<tr data-pk="${esc(pkStr)}" class="${isDirty ? "bg-amber-50/70" : "hover:bg-slate-50"}"><td class="p-1.5 text-center"><input type="checkbox" data-rowpk="${esc(pkStr)}" class="row-select-chk w-4 h-4 rounded border-slate-300 text-teal-600 cursor-pointer" ${selected ? "checked" : ""} /></td>${cells}${actionCell}</tr>`;
+        return `<tr data-pk="${esc(pkStr)}" class="${isDirty ? "bg-amber-50/70" : (selected ? "bg-indigo-50/50" : "hover:bg-slate-50")}">${chkCell}${cells}${actionCell}</tr>`;
       }).join("");
       updateBulkActionBar();
     }
@@ -1123,6 +1147,7 @@
           const pkStr = rowChk.dataset.rowpk;
           if (state.selectedPks.has(pkStr)) state.selectedPks.delete(pkStr);
           else state.selectedPks.add(pkStr);
+          resetBulkArmState();
           renderEditableGrid();
           updateBulkActionBar();
           return;
@@ -1173,8 +1198,7 @@
                 p_allowed_modules: mods
               }
             });
-          } catch (rpcErr) {
-            // Fallback: direct SQL update if RPC function doesn't exist
+          } catch (_) {
             await sbFetch(`pos_users?id=eq.${encodeURIComponent(pkStr)}`, {
               method: "PATCH",
               headers: { "Prefer": "return=minimal" },
@@ -1225,8 +1249,14 @@
     async function saveAllDirtyRows() {
       const pks = Object.keys(state.dirtyMap);
       if (!pks.length) return;
-      for (const pk of pks) {
-        await saveSingleDirtyRow(pk);
+      const btn = $("btnSaveAllDirty");
+      if (btn) btn.disabled = true;
+      try {
+        for (const pk of pks) {
+          await saveSingleDirtyRow(pk);
+        }
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
@@ -1240,8 +1270,7 @@
               method: "POST",
               body: { p_admin_pin: state.activeUser?.pin || "", p_id: Number(pkStr) }
             });
-          } catch (rpcErr) {
-            // Fallback: direct SQL delete if RPC function doesn't exist
+          } catch (_) {
             await sbFetch(`pos_users?id=eq.${encodeURIComponent(pkStr)}`, { method: "DELETE" });
           }
         } else {
@@ -1249,6 +1278,7 @@
         }
         state.rows = state.rows.filter(r => String(r[cfg.pk]) !== pkStr);
         delete state.dirtyMap[pkStr];
+        state.selectedPks.delete(pkStr);
         state.armedDeletePk = "";
         updateSaveAllDirtyBtn();
         renderEditableGrid();
@@ -1460,7 +1490,7 @@
           } else if (state.activeTableKey === "purchase_orders") {
             payload.month = monthFromYmd(payload.po_date);
             const qty = Math.max(0, Number(payload.qty) || 0);
-            const served = Math.max(0, Number(payload.served_qty) || 0);
+            const served = Math.min(Math.max(0, Number(payload.served_qty) || 0), qty);
             const cost = Math.max(0, Number(payload.unit_cost) || 0);
             const bal = Math.max(0, qty - served);
             payload.bal_qty = bal;
@@ -1482,7 +1512,7 @@
         } else {
           if (state.activeTableKey === "purchase_orders") {
             const qty = Math.max(0, Number(payload.qty) || 0);
-            const served = Math.max(0, Number(payload.served_qty) || 0);
+            const served = Math.min(Math.max(0, Number(payload.served_qty) || 0), qty);
             const cost = Math.max(0, Number(payload.unit_cost) || 0);
             const bal = Math.max(0, qty - served);
             payload.bal_qty = bal;
@@ -1509,8 +1539,12 @@
       }
     }
 
+    // =========================================================================
+    // BULK ACTIONS (SAFE TWO-STEP CONFIRMATION, NO confirm() POPUPS)
+    // =========================================================================
     function updateBulkActionBar() {
-      const count = state.selectedPks.size;
+      const cfg = getVisibleTableSchemas()[state.activeTableKey];
+      const count = (cfg && !cfg.readOnly) ? state.selectedPks.size : 0;
       const bar = $("bulkActionBar");
       const countEl = $("bulkSelectedCount");
       const delBtn = $("bulkDeleteBtn");
@@ -1520,72 +1554,102 @@
       if (!bar) return;
       if (count === 0) {
         bar.classList.add("hidden");
-        state.selectedPks.clear();
-      } else {
-        bar.classList.remove("hidden");
-        countEl.textContent = String(count);
-        delBtn.classList.remove("hidden");
-        // Show status change only for tables that have a status column
-        const cfg = getVisibleTableSchemas()[state.activeTableKey];
-        const hasStatusCol = cfg && cfg.columns.some(c => c.key === "status");
-        if (hasStatusCol) {
-          statusSel.classList.remove("hidden");
-          applyBtn.classList.remove("hidden");
-        } else {
-          statusSel.classList.add("hidden");
-          applyBtn.classList.add("hidden");
-        }
+        return;
       }
+
+      bar.classList.remove("hidden");
+      countEl.textContent = String(count);
+      delBtn.classList.toggle("hidden", !cfg.allowDelete);
+
+      const hasStatusCol = Boolean(cfg && cfg.columns.some(c => c.key === "status"));
+      statusSel.classList.toggle("hidden", !hasStatusCol);
+      applyBtn.classList.toggle("hidden", !hasStatusCol);
     }
 
     async function bulkDeleteSelected() {
-      if (state.selectedPks.size === 0) return;
-      if (!confirm(`Delete ${state.selectedPks.size} selected record(s)?`)) return;
       const cfg = getVisibleTableSchemas()[state.activeTableKey];
-      if (!cfg) return;
+      const pks = [...state.selectedPks];
+      if (!cfg || !cfg.allowDelete || pks.length === 0) return;
 
-      for (const pk of state.selectedPks) {
-        try {
-          if (state.activeTableKey === "pos_users") {
-            await sbFetch("rpc/admin_delete_user", {
-              method: "POST",
-              body: { p_admin_pin: state.activeUser?.pin || "", p_id: Number(pk) }
-            });
-          } else {
-            await sbFetch(`${state.activeTableKey}?${cfg.pk}=eq.${encodeURIComponent(pk)}`, { method: "DELETE" });
-          }
-        } catch (err) {
-          toast("Bulk delete failed for " + pk + ": " + err.message);
-        }
+      const delBtn = $("bulkDeleteBtn");
+      if (!state.armedBulkDelete) {
+        state.armedBulkDelete = true;
+        delBtn.textContent = `Confirm Delete (${pks.length})?`;
+        delBtn.className = "px-3 py-1.5 rounded-xl bg-rose-700 ring-2 ring-rose-300 text-white text-xs font-extrabold cursor-pointer";
+        setTimeout(() => { if (state.armedBulkDelete) resetBulkArmState(); }, 4000);
+        return;
       }
-      state.selectedPks.clear();
-      await loadActiveTable(false);
-      updateBulkActionBar();
-      toast(`Deleted ${state.selectedPks.size} record(s).`);
+
+      delBtn.disabled = true;
+      delBtn.textContent = "Deleting...";
+      let okCount = 0;
+      let errCount = 0;
+
+      try {
+        for (const pk of pks) {
+          try {
+            if (state.activeTableKey === "pos_users") {
+              try {
+                await sbFetch("rpc/admin_delete_user", {
+                  method: "POST",
+                  body: { p_admin_pin: state.activeUser?.pin || "", p_id: Number(pk) }
+                });
+              } catch (_) {
+                await sbFetch(`pos_users?id=eq.${encodeURIComponent(pk)}`, { method: "DELETE" });
+              }
+            } else {
+              await sbFetch(`${state.activeTableKey}?${cfg.pk}=eq.${encodeURIComponent(pk)}`, { method: "DELETE" });
+            }
+            okCount++;
+          } catch (_) {
+            errCount++;
+          }
+        }
+        state.selectedPks.clear();
+        await refreshLookupLists();
+        await loadActiveTable(false);
+        toast(`Deleted ${okCount} record(s)${errCount > 0 ? ` (${errCount} failed)` : ""}.`);
+      } finally {
+        delBtn.disabled = false;
+        resetBulkArmState();
+        updateBulkActionBar();
+      }
     }
 
     async function bulkChangeStatus() {
       const newStatus = $("bulkStatusAction").value;
-      if (!newStatus || state.selectedPks.size === 0) return;
+      const pks = [...state.selectedPks];
       const cfg = getVisibleTableSchemas()[state.activeTableKey];
-      if (!cfg || !cfg.columns.some(c => c.key === "status")) return;
+      if (!newStatus || pks.length === 0 || !cfg || !cfg.columns.some(c => c.key === "status")) return;
 
-      for (const pk of state.selectedPks) {
-        try {
-          await sbFetch(`${state.activeTableKey}?${cfg.pk}=eq.${encodeURIComponent(pk)}`, {
-            method: "PATCH",
-            headers: { "Prefer": "return=minimal" },
-            body: { status: newStatus }
-          });
-        } catch (err) {
-          toast("Bulk status change failed for " + pk + ": " + err.message);
+      const btn = $("bulkApplyBtn");
+      btn.disabled = true;
+      btn.textContent = "Updating...";
+      let okCount = 0;
+      let errCount = 0;
+
+      try {
+        for (const pk of pks) {
+          try {
+            await sbFetch(`${state.activeTableKey}?${cfg.pk}=eq.${encodeURIComponent(pk)}`, {
+              method: "PATCH",
+              headers: { "Prefer": "return=minimal" },
+              body: { status: newStatus }
+            });
+            okCount++;
+          } catch (_) {
+            errCount++;
+          }
         }
+        state.selectedPks.clear();
+        $("bulkStatusAction").value = "";
+        await loadActiveTable(false);
+        toast(`Updated ${okCount} record(s) to ${newStatus}${errCount > 0 ? ` (${errCount} failed)` : ""}.`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Apply";
+        updateBulkActionBar();
       }
-      state.selectedPks.clear();
-      $("bulkStatusAction").value = "";
-      await loadActiveTable(false);
-      updateBulkActionBar();
-      toast(`Updated ${state.selectedPks.size} record(s) to ${newStatus}.`);
     }
 
     function exportActiveTableCsv() {
@@ -1607,7 +1671,7 @@
     }
 
     // =========================================================================
-    // DATA BACKUP & RESTORE
+    // DATA BACKUP & RESTORE (TRUE POSTGREST UPSERT + NO confirm() POPUP)
     // =========================================================================
     const BACKUP_TABLES = [
       "dsr_2026", "stock_transfers", "physical_counts", "defective_units",
@@ -1631,7 +1695,7 @@
         const backup = {
           exportedAt: new Date().toISOString(),
           exportedBy: state.activeUser?.name || "ADMIN",
-          version: "1.0",
+          version: "1.1",
           tables: {}
         };
 
@@ -1657,15 +1721,11 @@
           }
         }
 
-        backupRestoreData = backup;
-
-        // Show preview
         const tableList = $("backupTableList");
         const tableNames = Object.keys(backup.tables).filter(t => !backup.tables[t]?._error);
-        tableList.innerHTML = tableNames.map(t => `<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">${t}</span>`).join("");
+        tableList.innerHTML = tableNames.map(t => `<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">${esc(t)} (${backup.tables[t].length})</span>`).join("");
         $("backupPreview")?.classList.remove("hidden");
 
-        // Download
         const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -1676,15 +1736,24 @@
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-        btn.disabled = false;
-        btn.textContent = "Create & Download Backup";
-        status.classList.add("hidden");
-        toast(`Backup created with ${tableNames.length} tables!`);
+        toast(`Backup downloaded (${tableNames.length} tables)!`);
       } catch (err) {
-        btn.disabled = false;
-        btn.textContent = "Create & Download Backup";
-        status.classList.add("hidden");
         toast("Backup failed: " + (err.message || "Unknown error"));
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="download" class="w-4 h-4"></i><span>Create &amp; Download Backup</span>`;
+        status.classList.add("hidden");
+        refreshIcons();
+      }
+    }
+
+    function resetRestoreArmState() {
+      state.armedRestore = false;
+      const btn = $("btnRestoreBackup");
+      if (btn) {
+        btn.innerHTML = `<i data-lucide="upload" class="w-4 h-4"></i><span>Restore Backup</span>`;
+        btn.className = "inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold shadow-xs transition cursor-pointer" + (backupRestoreData ? "" : " hidden");
+        refreshIcons();
       }
     }
 
@@ -1700,15 +1769,16 @@
           }
           backupRestoreData = data;
           const tableList = $("restoreTableList");
-          const tableNames = Object.keys(data.tables).filter(t => !data.tables[t]?._error);
-          tableList.innerHTML = tableNames.map(t => `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">${t}</span>`).join("");
+          const tableNames = Object.keys(data.tables).filter(t => Array.isArray(data.tables[t]));
+          tableList.innerHTML = tableNames.map(t => `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">${esc(t)} (${data.tables[t].length})</span>`).join("");
           $("restorePreview")?.classList.remove("hidden");
-          $("btnRestoreBackup")?.classList.remove("hidden");
           $("backupFileLabel").textContent = file.name;
-          toast(`Backup loaded: ${tableNames.length} tables found.`);
+          resetRestoreArmState();
+          toast(`Backup loaded: ${tableNames.length} tables ready.`);
         } catch (err) {
           toast("Invalid backup file: " + err.message);
           backupRestoreData = null;
+          resetRestoreArmState();
         }
       };
       reader.readAsText(file);
@@ -1718,9 +1788,17 @@
       if (!isPrimaryOwner()) { toast("Owner access required for restore."); return; }
       if (!backupRestoreData) { toast("No backup data loaded."); return; }
 
-      if (!confirm(`Restore ${Object.keys(backupRestoreData.tables).length} tables? This will overwrite existing data.`)) return;
-
       const btn = $("btnRestoreBackup");
+      const tableCount = Object.keys(backupRestoreData.tables).filter(t => Array.isArray(backupRestoreData.tables[t])).length;
+
+      if (!state.armedRestore) {
+        state.armedRestore = true;
+        btn.textContent = `Confirm Restore (${tableCount} tables)?`;
+        btn.className = "inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 ring-2 ring-rose-300 text-white text-xs font-extrabold shadow-xs transition cursor-pointer";
+        setTimeout(() => { if (state.armedRestore) resetRestoreArmState(); }, 4500);
+        return;
+      }
+
       btn.disabled = true;
       btn.textContent = "Restoring...";
 
@@ -1729,32 +1807,58 @@
         let errors = 0;
 
         for (const [tableName, rows] of Object.entries(backupRestoreData.tables)) {
-          if (!Array.isArray(rows) || rows.length === 0) continue;
-          if (rows._error) continue;
+          if (!BACKUP_TABLES.includes(tableName) || !Array.isArray(rows) || rows.length === 0) continue;
 
-          for (const row of rows) {
-            try {
-              const pk = getTablePk(tableName);
-              const rowId = row[pk] || row.id;
-              if (!rowId) continue;
-
-              // Try update first, then insert if not found
-              await sbFetch(`${tableName}?${pk}=eq.${encodeURIComponent(rowId)}`, {
-                method: "PATCH",
-                headers: { "Prefer": "return=minimal" },
-                body: row
-              }).catch(async () => {
-                const cleanRow = { ...row };
-                delete cleanRow[pk];
-                await sbFetch(tableName, {
+          if (tableName === "pos_users") {
+            for (const row of rows) {
+              try {
+                await sbFetch("rpc/admin_save_user", {
                   method: "POST",
-                  headers: { "Prefer": "return=minimal" },
-                  body: [cleanRow]
+                  body: {
+                    p_admin_pin: state.activeUser?.pin || "",
+                    p_id: Number(row.id) || 0,
+                    p_name: String(row.name || "").toUpperCase(),
+                    p_pin: String(row.pin || "").trim(),
+                    p_role: String(row.role || "STAFF").toUpperCase(),
+                    p_branch: String(row.branch || "ALL").toUpperCase(),
+                    p_is_active: row.is_active !== false,
+                    p_allowed_modules: parseAllowedModules(row.allowed_modules)
+                  }
                 });
+                restored++;
+              } catch (_) {
+                errors++;
+              }
+            }
+            continue;
+          }
+
+          const pk = getTablePk(tableName);
+          // Batch upsert in chunks of 100 using PostgREST resolution=merge-duplicates
+          const CHUNK_SIZE = 100;
+          for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+            const chunk = rows.slice(i, i + CHUNK_SIZE);
+            try {
+              await sbFetch(`${tableName}?on_conflict=${encodeURIComponent(pk)}`, {
+                method: "POST",
+                headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
+                body: chunk
               });
-              restored++;
-            } catch (err) {
-              errors++;
+              restored += chunk.length;
+            } catch (_) {
+              // Fallback per-row upsert if a single row in the batch has a constraint conflict
+              for (const row of chunk) {
+                try {
+                  await sbFetch(`${tableName}?on_conflict=${encodeURIComponent(pk)}`, {
+                    method: "POST",
+                    headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
+                    body: [row]
+                  });
+                  restored++;
+                } catch (_) {
+                  errors++;
+                }
+              }
             }
           }
         }
@@ -1763,16 +1867,14 @@
         $("backupRestoreFile").value = "";
         $("backupFileLabel").textContent = "Choose Backup File";
         $("restorePreview")?.classList.add("hidden");
-        $("btnRestoreBackup")?.classList.add("hidden");
-
-        btn.disabled = false;
-        btn.textContent = "Restore Backup";
+        await refreshLookupLists();
         await loadActiveTable(false);
-        toast(`Restore complete: ${restored} records restored${errors > 0 ? `, ${errors} errors` : ""}.`);
+        toast(`Restore complete: ${restored} record(s) upserted${errors > 0 ? `, ${errors} skipped` : ""}.`);
       } catch (err) {
-        btn.disabled = false;
-        btn.textContent = "Restore Backup";
         toast("Restore failed: " + (err.message || "Unknown error"));
+      } finally {
+        btn.disabled = false;
+        resetRestoreArmState();
       }
     }
 
@@ -1787,20 +1889,9 @@
       return pks[tableName] || "id";
     }
 
+    // =========================================================================
     // ADMIN AUTHENTICATION & FAST SESSION HANDLERS
     // =========================================================================
-    function readCachedPinUser(pin) {
-      try {
-        const raw = sessionStorage.getItem(CACHE_PIN_VERIFY_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.pin === pin && parsed.user && (Date.now() - (parsed.verifiedAt || 0)) < 600000) {
-          return parsed.user;
-        }
-      } catch (_) {}
-      return null;
-    }
-
     async function verifyAdminPin(pin) {
       const clean = String(pin || "").trim();
       if (!clean) return null;
@@ -1816,9 +1907,7 @@
             allowed_modules: parseAllowedModules(u.allowed_modules),
             pin: clean
           };
-          try {
-            writeCachedPinUser(clean, userObj);
-          } catch (_) {}
+          writeCachedPinUser(clean, userObj);
           return userObj;
         }
         return null;
@@ -1839,8 +1928,7 @@
           return null;
         } catch (err) {
           if (err.status === 404) {
-            const fb = FALLBACK_STARTER_USERS.find(u => u.pin === clean);
-            return fb || null;
+            return FALLBACK_STARTER_USERS.find(u => u.pin === clean) || null;
           }
           return null;
         }
@@ -1861,6 +1949,7 @@
 
       const ownerFlag = isPrimaryOwner();
       $("ownerScopeBadge")?.classList.toggle("hidden", !ownerFlag);
+      $("btnBackupRestore")?.classList.toggle("hidden", !ownerFlag);
       if (!ownerFlag) {
         state.activeTableKey = "pos_users";
       }
@@ -1877,13 +1966,7 @@
     }
 
     async function initAdminSession() {
-      let saved = null;
-      try {
-        const rawLocal = localStorage.getItem(SESSION_STORAGE_KEY);
-        const rawSess = sessionStorage.getItem(SESSION_STORAGE_KEY);
-        if (rawLocal) saved = JSON.parse(rawLocal);
-        else if (rawSess) saved = JSON.parse(rawSess);
-      } catch (_) {}
+      const saved = readSharedHomeSession();
 
       if (saved && saved.pin) {
         const cachedUser = readCachedPinUser(saved.pin) || (saved.name ? {
@@ -1967,6 +2050,11 @@
     function initSystemControl() {
       if (window.__SYS_CONTROL_INIT__) return;
       window.__SYS_CONTROL_INIT__ = true;
+      if (typeof refreshIcons !== "function" || typeof sbFetch !== "function") {
+        const dbEl = document.getElementById("dbStatusText");
+        if (dbEl) dbEl.textContent = "Missing jct-shared.js — open via local server inside titanium-portal-2026";
+        return;
+      }
       refreshIcons();
       hydrateLookupsFromCache();
       wireGridEventDelegation();
@@ -1978,13 +2066,21 @@
       // Bulk actions
       $("bulkDeleteBtn").addEventListener("click", bulkDeleteSelected);
       $("bulkApplyBtn").addEventListener("click", bulkChangeStatus);
+      $("bulkClearBtn").addEventListener("click", () => {
+        state.selectedPks.clear();
+        resetBulkArmState();
+        renderEditableGrid();
+        updateBulkActionBar();
+      });
 
       // Backup & Restore
       $("btnBackupRestore").addEventListener("click", () => {
+        if (!isPrimaryOwner()) { toast("Owner access required."); return; }
         $("backupRestoreModal")?.classList.remove("hidden");
         refreshIcons();
       });
       $("btnCloseBackupRestore").addEventListener("click", () => {
+        resetRestoreArmState();
         $("backupRestoreModal")?.classList.add("hidden");
       });
       $("btnCreateBackup").addEventListener("click", createFullBackup);
@@ -1992,6 +2088,7 @@
       $("backupRestoreFile").addEventListener("change", handleBackupFileSelect);
       $("btnRestoreBackup").addEventListener("click", restoreFromBackup);
       $("btnCancelBackupRestore").addEventListener("click", () => {
+        resetRestoreArmState();
         $("backupRestoreModal")?.classList.add("hidden");
       });
 

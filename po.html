@@ -503,11 +503,15 @@
   <script src="jct-config.js"></script>
   <script src="jct-shared.js"></script>
   <script>
+    // =========================================================================
+    // CONFIG — MODULE 3: PURCHASE ORDER (FIXED & PROTOTYPE-SAFE)
+    // =========================================================================
     const CURRENT_PAGE_NAME = "Purchase Order Module";
+    const CACHE_LOGISTICS_KEY = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.CACHE_LOGISTICS_KEY) || "JCT_CACHE_LOGISTICS_2026";
     const CACHE_PO_SNAP_KEY = "JCT_CACHE_PO_SNAP_2026";
 
     const MONTHS = ["Jan '26","Feb '26","Mar '26","Apr '26","May '26","Jun '26","Jul '26","Aug '26","Sep '26","Oct '26","Nov '26","Dec '26"];
-    const FALLBACK_BRANCHES = ["SES MEGA","SES GC","AYALA","SES CALOOCAN","TMEI MEGA","TMEI GC","ONLINE","SPS SAN PEDRO"];
+    const FALLBACK_BRANCHES = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.BRANCHES) || ["SES MEGA","SES GC","AYALA","SES CALOOCAN","TMEI MEGA","TMEI GC","ONLINE","SPS SAN PEDRO"];
 
     const state = {
       activeUser: null,
@@ -519,7 +523,7 @@
       poRows: [],
       delivRows: [],
       itemMasterRows: [],
-      skuCatalog: {},
+      skuCatalog: Object.create(null),
       skuLookupList: [],
       poDraftLines: [],
       linkedPoObj: null,
@@ -557,9 +561,18 @@
       dot.className = "w-1.5 h-1.5 rounded-full " + dCls;
     }
 
-    // SESSION GUARD & PRESENCE TRACKING (verifyHomeSessionPin kept locally)
-    // =========================================================================
+    function sanitizeCellText(val) {
+      return String(val ?? "").replace(/<[^>]*>/g, "").replace(/^[=+\-@]+/, "").trim();
+    }
 
+    function parseCommaNumber(val) {
+      const n = Number(String(val ?? "").replace(/,/g, "").trim());
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    // =========================================================================
+    // SESSION GUARD & PRESENCE TRACKING
+    // =========================================================================
     async function verifyHomeSessionPin(pin) {
       const clean = String(pin || "").trim();
       if (!clean) return null;
@@ -644,14 +657,14 @@
             if (verified && verified !== "OFFLINE_TRUST") applyVerifiedUserToUi(verified);
             else if (verified === null) handleSignOutToHome();
           }).catch(() => {});
-          startAccessSession();
+          startPoAccessSession();
           return true;
         }
 
         const verified = await verifyHomeSessionPin(saved.pin);
         if (verified && verified !== "OFFLINE_TRUST") {
           applyVerifiedUserToUi(verified);
-          startAccessSession();
+          startPoAccessSession();
           return true;
         }
       }
@@ -661,7 +674,7 @@
     }
 
     function handleSignOutToHome() {
-      stampAccessTimeOut(false);
+      stampPoTimeOut(false);
       if (state.heartbeatTimer) clearInterval(state.heartbeatTimer);
       try {
         localStorage.removeItem(SESSION_STORAGE_KEY);
@@ -671,7 +684,7 @@
       window.location.href = "./index.html";
     }
 
-    async function startAccessSession() {
+    async function startPoAccessSession() {
       if (!state.activeUser) return;
       const nowIso = new Date().toISOString();
       state.accessSessionId = `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -697,11 +710,11 @@
       } catch (_) {}
       if (state.heartbeatTimer) clearInterval(state.heartbeatTimer);
       state.heartbeatTimer = setInterval(() => {
-        if (document.visibilityState === "visible") sendAccessHeartbeat();
+        if (document.visibilityState === "visible") sendPoHeartbeat();
       }, 45000);
     }
 
-    function sendAccessHeartbeat() {
+    function sendPoHeartbeat() {
       if (!state.accessSessionId) return;
       const nowIso = new Date().toISOString();
       const mins = round2((Date.now() - state.accessTimeInMs) / 60000);
@@ -712,7 +725,7 @@
       }).catch(() => {});
     }
 
-    function stampAccessTimeOut(useKeepalive = true) {
+    function stampPoTimeOut(useKeepalive = true) {
       if (!state.accessSessionId) return;
       const nowIso = new Date().toISOString();
       const mins = round2((Date.now() - state.accessTimeInMs) / 60000);
@@ -760,7 +773,7 @@
       const qty = Number(p.qty) || 0;
       const unitCost = Number(p.unit_cost) || 0;
       const servedQty = Number(p.served_qty) || 0;
-      const balQty = Number(p.bal_qty) || Math.max(0, qty - servedQty);
+      const balQty = (p.bal_qty !== null && p.bal_qty !== undefined && p.bal_qty !== "") ? Number(p.bal_qty) : Math.max(0, qty - servedQty);
       return {
         source: "SQL",
         id: p.id,
@@ -778,7 +791,7 @@
         totalAmt: Number(p.total_amt) || round2(qty * unitCost),
         servedQty,
         balQty,
-        balAmt: round2(balQty * unitCost),
+        balAmt: (p.bal_amt !== null && p.bal_amt !== undefined && p.bal_amt !== "") ? Number(p.bal_amt) : round2(balQty * unitCost),
         status: String(p.status || "UNSERVED").trim().toUpperCase()
       };
     }
@@ -828,7 +841,7 @@
     }
 
     function buildItemMasterCatalog() {
-      const map = {};
+      const map = Object.create(null);
       state.itemMasterRows.forEach(m => {
         const code = String(m.exact_item_code || "").trim().toUpperCase();
         if (!code) return;
@@ -1137,7 +1150,7 @@
       }).join("") : emptyRow(12, "No Purchase Orders match your active filters.");
 
       // Tab 2: Deliveries Received
-      const supMap = {};
+      const supMap = Object.create(null);
       drList.forEach(d => {
         const k = `${d.supplier}||${d.sourceTab}`;
         const s = supMap[k] || (supMap[k] = { supplier: d.supplier, tab: d.sourceTab, lines: 0, paid: 0, foc: 0, cost: 0 });
@@ -1175,7 +1188,7 @@
         </tr>`).join("") : emptyRow(11);
 
       // Tab 3: PO vs DR Cross-Check
-      const crossMap = {};
+      const crossMap = Object.create(null);
       poList.forEach(p => {
         if (!p.code) return;
         const c = crossMap[p.code] || (crossMap[p.code] = { code: p.code, model: p.model, ordered: 0, delivered: 0, openBal: 0 });
@@ -1267,6 +1280,16 @@
     async function handlePoImportFile(file) {
       if (!file) return;
       const lower = file.name.toLowerCase();
+      if (lower.endsWith(".xlsm") || lower.endsWith(".xlsb")) {
+        toast("Macro-enabled workbooks (.xlsm/.xlsb) are blocked for security. Save as .xlsx or .csv.");
+        $("poImportFile").value = "";
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        toast("File exceeds 10 MB limit.");
+        $("poImportFile").value = "";
+        return;
+      }
       try {
         if (lower.endsWith(".pdf")) {
           if (!window.pdfjsLib) { toast("PDF reader library still loading — try again in a second."); return; }
@@ -1314,12 +1337,12 @@
 
           let hdrIdx = 0;
           for (let r = 0; r < Math.min(rows.length, 10); r++) {
-            const up = (rows[r] || []).map(c => String(c || "").trim().toUpperCase());
+            const up = (rows[r] || []).map(c => sanitizeCellText(c).toUpperCase());
             if (up.some(h => h.includes("CODE") || h.includes("SKU") || h.includes("MODEL")) && up.some(h => h.includes("QTY"))) {
               hdrIdx = r; break;
             }
           }
-          const hdr = (rows[hdrIdx] || []).map(c => String(c || "").trim().toUpperCase());
+          const hdr = (rows[hdrIdx] || []).map(c => sanitizeCellText(c).toUpperCase());
           const findC = (keys) => hdr.findIndex(h => keys.some(k => h === k || h.includes(k)));
           const cPo = findC(["PO#", "PO NO", "PO_NO"]);
           const cCode = findC(["MODEL CODE", "EXACT_ITEM_CODE", "ITEM CODE", "SKU", "MODEL"]);
@@ -1331,12 +1354,12 @@
           let added = 0;
           for (let r = hdrIdx + 1; r < rows.length; r++) {
             const row = rows[r] || [];
-            const code = String(row[cCode] || "").trim().toUpperCase();
-            const qty = Math.round(Number(row[cQty]) || 0);
+            const code = sanitizeCellText(row[cCode]).toUpperCase();
+            const qty = Math.round(parseCommaNumber(row[cQty]));
             if (!code || qty <= 0) continue;
-            if (cPo > -1 && row[cPo] && !$("newPoNo").value.trim()) $("newPoNo").value = String(row[cPo]).trim().toUpperCase();
-            const unitCost = cCost > -1 ? round2(Number(row[cCost]) || 0) : (state.skuCatalog[code]?.cost || 0);
-            const model = (cMod > -1 && row[cMod]) ? String(row[cMod]).trim().toUpperCase() : (state.skuCatalog[code]?.grouped || code);
+            if (cPo > -1 && row[cPo] && !$("newPoNo").value.trim()) $("newPoNo").value = sanitizeCellText(row[cPo]).toUpperCase();
+            const unitCost = cCost > -1 ? round2(parseCommaNumber(row[cCost])) : (state.skuCatalog[code]?.cost || 0);
+            const model = (cMod > -1 && row[cMod]) ? sanitizeCellText(row[cMod]).toUpperCase() : (state.skuCatalog[code]?.grouped || code);
             state.poDraftLines.push({ code, model, color: "", srp: state.skuCatalog[code]?.srp || 0, qty, unitCost });
             added++;
           }
@@ -1438,6 +1461,7 @@
       $("drGrouped").value = "";
       $("drTrackType").value = "SERIALIZED";
       $("drQty").value = 1;
+      $("drQty").readOnly = true;
       $("drUnitCost").value = 0;
       $("drIsFoc").checked = false;
       $("drImeis").value = "";
@@ -1607,14 +1631,19 @@
     async function initPoModule() {
       if (window.__JCT_PO_INIT__) return;
       window.__JCT_PO_INIT__ = true;
+      if (typeof refreshIcons !== "function" || typeof sbFetch !== "function") {
+        const syncEl = document.getElementById("syncText");
+        if (syncEl) syncEl.textContent = "Missing jct-shared.js — open via local server inside titanium-portal-2026";
+        return;
+      }
       refreshIcons();
 
       const ok = await initInheritedSession();
       if (!ok) return;
 
-      window.addEventListener("pagehide", () => stampAccessTimeOut(true));
-      window.addEventListener("beforeunload", () => stampAccessTimeOut(true));
-      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && state.accessSessionId) sendAccessHeartbeat(); });
+      window.addEventListener("pagehide", () => stampPoTimeOut(true));
+      window.addEventListener("beforeunload", () => stampPoTimeOut(true));
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && state.accessSessionId) sendPoHeartbeat(); });
 
       $("btnSignOut").addEventListener("click", handleSignOutToHome);
       $("btnSyncAll").addEventListener("click", () => syncAllData(true));
@@ -1683,6 +1712,7 @@
         if (picked.trackType === "NON-SERIALIZED") {
           $("drTrackType").value = "NON-SERIALIZED";
           $("drImeiSection").classList.add("hidden");
+          $("drQty").readOnly = false;
         }
       });
       $("drTrackType").addEventListener("change", e => {

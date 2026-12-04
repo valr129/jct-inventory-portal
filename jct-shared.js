@@ -28,6 +28,14 @@ const PIN_LOCKOUT_KEY = "JCT_PIN_LOCKOUT_2026";
 const PIN_MAX_ATTEMPTS = 5;
 const PIN_LOCKOUT_MINUTES = 15;
 
+// ---- Namespaced shared defaults (avoids top-level const collisions across HTML modules) ----
+window.JCT_DEFAULTS = {
+  CACHE_LOGISTICS_KEY: "JCT_CACHE_LOGISTICS_2026",
+  BRANCHES: ["SES MEGA", "SES GC", "AYALA", "SES CALOOCAN", "TMEI MEGA", "TMEI GC", "ONLINE", "SPS SAN PEDRO"],
+  MOPS: ["CASH", "CREDIT CARD", "DEBIT CARD", "GCASH", "MAYA", "QRPH", "HOME CREDIT", "SALMON / BILLEASE", "BANK TRANSFER", "CHECK / VOUCHER", "FREEBIE / 0 TENDER"],
+  BRANDS: ["SAMSUNG CLPHONES", "SAMSUNG TABLETS", "SAMSUNG WEARABLES", "SAMSUNG ACCS", "SAMSUNG CARE+", "PRE-ORDER", "MULTI-BRAND", "FREEBIE / FOC", "COLLECTION / AR"]
+};
+
 // ---- Role hierarchy ----
 const ROLE_RANK = { STAFF: 1, MANAGER: 2, BOSS: 3, ADMIN: 4 };
 
@@ -44,16 +52,14 @@ const fmtCompactPhp = (n) => {
 };
 const fmtInt = (n) => Math.round(Number(n) || 0).toLocaleString("en-PH");
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 
 // ---- Link helpers ----
-// A href is usable when it is non-empty and not a script/void target.
-// Plain relative paths ("./pos.html") and absolute URLs are both allowed.
 function isValidHref(href) {
   const v = String(href ?? "").trim();
   if (!v || v === "#") return false;
   if (/^(javascript|vbscript|data):/i.test(v)) return false;
-  return true;
+  return /^https?:\/\//i.test(v) || /^\.?\/[a-z0-9_\-\/.]+/i.test(v) || /^[a-z0-9_\-]+\.html/i.test(v);
 }
 function isExternalHref(href) {
   return /^(https?:)?\/\//i.test(String(href ?? "").trim());
@@ -139,15 +145,12 @@ function computeDaysAgo(ymd) {
 
 function shiftDateStr(ymd, deltaDays) {
   const [y, m, d] = ymd.split("-").map(Number);
-  const dt = new Date(y, m - 1, d + deltaDays, 12, 0, 0, 0);
-  const yy = dt.getFullYear();
-  const mm = String(dt.getMonth() + 1).padStart(2, "0");
-  const dd = String(dt.getDate()).padStart(2, "0");
-  return `${yy}-${mm}-${dd}`;
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return dt.toISOString().slice(0, 10);
 }
 
 function monthFromYmd(ymd) {
-  const MONTHS = ["Jan '26","Feb '26","Mar '26","Apr '26","May '26","Jun '26","Jul '26","Aug '26","Sep '26","Oct '26","Nov '26","Dec '26"];
+  const MONTHS = ["Jan '26", "Feb '26", "Mar '26", "Apr '26", "May '26", "Jun '26", "Jul '26", "Aug '26", "Sep '26", "Oct '26", "Nov '26", "Dec '26"];
   if (!ymd || ymd.length < 7) return MONTHS[0];
   const idx = parseInt(ymd.slice(5, 7), 10) - 1;
   return MONTHS[idx] || MONTHS[0];
@@ -411,7 +414,7 @@ async function verifyPin(pin) {
           return { ok: true, source: "FALLBACK", user: { ...fb } };
         }
         recordPinFailure();
-        return null;
+        return { ok: false, error: "Invalid or inactive PIN. Please check with Admin." };
       }
       recordPinFailure();
       return { ok: false, error: "Sign-in failed: " + (err.message || "Network error") };

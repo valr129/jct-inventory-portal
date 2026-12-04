@@ -347,7 +347,7 @@
           Sign In &amp; Open Portal
         </button>
 
-        <button id="btnForgotPin" type="button" class="w-full py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-slate-400 hover:text-teal-400 border border-white/10 transition">
+        <button id="btnForgotPin" type="button" class="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-600 hover:text-teal-700 border border-slate-200 transition cursor-pointer">
           Forgot PIN? Request Reset
         </button>
       </div>
@@ -369,7 +369,7 @@
           </select>
         </div>
         <div class="flex gap-2">
-          <button id="btnCancelReset" type="button" class="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-600 transition">
+          <button id="btnCancelReset" type="button" class="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-600 transition cursor-pointer">
             Cancel
           </button>
           <button id="btnSubmitResetRequest" type="button" class="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow-xs transition cursor-pointer">
@@ -644,10 +644,10 @@
   <script src="jct-shared.js"></script>
   <script>
     // =========================================================================
-    // CONFIG — HOME COMMAND HUB (SPEED UPGRADE + PERMANENT NOTIFICATIONS)
+    // CONFIG — HOME COMMAND HUB (FIXED & PROTOTYPE-SAFE)
     // =========================================================================
     const CURRENT_PAGE_NAME = "Home Command Hub";
-    const CACHE_LOGISTICS_KEY = "JCT_CACHE_LOGISTICS_2026";
+    const CACHE_LOGISTICS_KEY = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.CACHE_LOGISTICS_KEY) || "JCT_CACHE_LOGISTICS_2026";
     const CACHE_HOME_SNAP_KEY = "JCT_CACHE_HOME_SNAP_2026";
     const LOCAL_LINKS_FALLBACK_KEY = "JCT_PORTAL_LINKS_5MOD_2026";
 
@@ -736,6 +736,10 @@
       app_sys_control: ["sys_"]
     };
 
+    function isPinResetAnnouncement(a) {
+      return String(a?.title || "").trim().toUpperCase() === "PIN RESET REQUEST";
+    }
+
     function getManilaGreeting() {
       try {
         const hr = parseInt(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", hour12: false }).format(new Date()), 10);
@@ -816,7 +820,6 @@
       el.classList.remove("hidden");
     }
 
-    // ---- PIN RESET REQUEST ----
     function populateResetBranchDropdown() {
       const sel = $("inResetBranch");
       if (!sel) return;
@@ -825,8 +828,19 @@
         names.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
     }
 
+    function resetPinResetFormUi() {
+      const btn = $("btnSubmitResetRequest");
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Submit Request";
+      }
+      $("pinResetStatus")?.classList.add("hidden");
+      if ($("inResetName")) $("inResetName").value = "";
+      if ($("inResetBranch")) $("inResetBranch").value = "ALL";
+    }
+
     async function submitPinResetRequest() {
-      const name = $("inResetName").value.trim();
+      const name = $("inResetName").value.trim().toUpperCase();
       const branch = $("inResetBranch").value || "ALL";
       if (!name) { toast("Please enter your full name."); $("inResetName").focus(); return; }
 
@@ -835,13 +849,12 @@
       btn.textContent = "Submitting...";
 
       try {
-        // Create a PIN reset request notification for admins
         await sbFetch("pos_announcements", {
           method: "POST",
           headers: { "Prefer": "return=minimal" },
           body: [{
             title: "PIN Reset Request",
-            message: `User "${name}" (Branch: ${branch}) has requested a PIN reset. Please assign a temporary PIN in System Control → pos_users and communicate it to the user.`,
+            message: `User "${name}" (Branch: ${branch}) has requested a PIN reset. Assign a temporary PIN in System Control → pos_users.`,
             priority: "URGENT",
             target_branch: branch,
             posted_by: "SYSTEM (PIN Reset)",
@@ -850,7 +863,6 @@
         });
 
         $("pinResetStatus")?.classList.remove("hidden");
-        btn.disabled = true;
         btn.textContent = "Submitted!";
         toast("PIN reset request submitted. Admin will contact you.");
       } catch (err) {
@@ -859,8 +871,6 @@
         toast("Reset request failed: " + (err.message || "SQL Error"));
       }
     }
-
-    // PIN auth & session helpers are provided by jct-shared.js
 
     async function applySignedInUser(user, remember, isFallback = false, silentRestore = false) {
       user.allowed_modules = parseAllowedModules(user.allowed_modules);
@@ -914,7 +924,7 @@
       renderNotificationCenter();
 
       if (!isFallback && !state.accessSessionId) {
-        startAccessSession();
+        startHomeAccessSession();
       }
 
       if (isAdminOrBoss(state.activeUser)) {
@@ -964,7 +974,6 @@
       } catch (_) {}
 
       if (saved && saved.pin) {
-        // Instant Stale-While-Revalidate PIN restore (0ms UI unlock)
         const cachedUser = readCachedPinUser(saved.pin) || (saved.name ? {
           id: saved.id || null,
           name: String(saved.name).toUpperCase(),
@@ -976,7 +985,6 @@
 
         if (cachedUser) {
           await applySignedInUser(cachedUser, fromLocal, false, true);
-          // Silently re-verify in background so permission/PIN changes apply automatically
           verifyPin(saved.pin).then(res => {
             if (res && res.ok) {
               applySignedInUser(res.user, fromLocal, res.source === "FALLBACK", true);
@@ -1002,7 +1010,7 @@
       setTimeout(() => $("inStaffPin")?.focus(), 100);
     }
 
-    async function startAccessSession() {
+    async function startHomeAccessSession() {
       if (!state.activeUser) return;
       const nowIso = new Date().toISOString();
       state.accessSessionId = `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -1208,7 +1216,7 @@
 
     async function loadAnnouncements() {
       try {
-        const { data } = await sbFetch("pos_announcements?select=*&is_active=eq.true&order=created_at.desc&limit=12");
+        const { data } = await sbFetch("pos_announcements?select=*&is_active=eq.true&order=created_at.desc&limit=30");
         if (Array.isArray(data)) {
           state.hasNoticesTable = true;
           state.announcements = data;
@@ -1234,8 +1242,8 @@
     }
 
     async function loadPortalLinks() {
-      let savedMap = {};
-      try { const raw = localStorage.getItem(LOCAL_LINKS_FALLBACK_KEY); if (raw) savedMap = JSON.parse(raw) || {}; } catch (_) {}
+      let savedMap = Object.create(null);
+      try { const raw = localStorage.getItem(LOCAL_LINKS_FALLBACK_KEY); if (raw) savedMap = Object.assign(Object.create(null), JSON.parse(raw) || {}); } catch (_) {}
 
       let dbRows = [];
       try {
@@ -1318,7 +1326,7 @@
     function rebuildStockIndex() {
       const branchNames = state.branches.map(b => b.name);
       const deductSales = state.deductSalesInStockCheck;
-      const imeiToDr = {};
+      const imeiToDr = Object.create(null);
       const soldImeis = new Set();
       const defectiveImeis = new Set();
 
@@ -1334,7 +1342,7 @@
         if (k) defectiveImeis.add(k);
       });
 
-      const imeiCurrentBranch = {};
+      const imeiCurrentBranch = Object.create(null);
       const inTransitImeis = new Set();
       state.allTransfers.forEach(t => {
         const k = t.imei_key || normalizeImeiKey(t.imei);
@@ -1348,13 +1356,15 @@
         }
       });
 
-      const skuMap = {};
+      const skuMap = Object.create(null);
       const ensureSku = (code, grouped, supplier) => {
         if (!skuMap[code]) {
+          const byBranch = Object.create(null);
+          branchNames.forEach(b => { byBranch[b] = { deliv: 0, sold: 0, poBal: 0 }; });
           skuMap[code] = {
             code, grouped: grouped || code, supplier: supplier || "SAMSUNG",
             deliv: 0, sold: 0, poBal: 0,
-            byBranch: Object.fromEntries(branchNames.map(b => [b, { deliv: 0, sold: 0, poBal: 0 }]))
+            byBranch
           };
         }
         return skuMap[code];
@@ -1475,7 +1485,7 @@
       }
 
       state.skuStockList = Object.values(skuMap).map(s => {
-        const branchSoh = {};
+        const branchSoh = Object.create(null);
         let totalSellable = 0;
         branchNames.forEach(b => {
           const c = s.byBranch[b] || { deliv: 0, sold: 0, poBal: 0 };
@@ -1530,15 +1540,14 @@
 
     // =========================================================================
     // PERMANENT NOTIFICATION CENTER & POP-UP TRANSFER INSPECTION MODAL
-    // (Fix #2: Broadcasts PENDING_APPROVAL to ALL authorized approvers)
     // =========================================================================
     function buildUserNotifications() {
       if (!state.activeUser) return [];
       const myName = String(state.activeUser.name || "").trim().toUpperCase();
       const locked = getLockedUserBranch(state.activeUser);
       const isAdmin = isAdminOnly(state.activeUser);
-      const canApprove = hasTreePermission(state.activeUser,"inv_approve_transfer");
-      const canReceive = hasTreePermission(state.activeUser,"inv_receive_transfer");
+      const canApprove = hasTreePermission(state.activeUser, "inv_approve_transfer");
+      const canReceive = hasTreePermission(state.activeUser, "inv_receive_transfer");
       const list = [];
 
       [...state.allTransfers].reverse().forEach(t => {
@@ -1551,7 +1560,6 @@
         const qty = Number(t.qty) || 1;
 
         if (st === "PENDING_APPROVAL") {
-          // Broadcast to ALL users authorized to approve stock transfers (or ADMIN)
           if (isAdmin || canApprove) {
             list.push({
               nid: `tr_appr_${t.id}`,
@@ -1592,20 +1600,22 @@
         }
       });
 
-      // PIN Reset Request notifications (from announcements) — Admin/BOSS only
+      // PIN Reset Request notifications — Admin ONLY (never exposed on public bulletins)
       if (isAdmin) {
         state.announcements.forEach(a => {
-          if (String(a.title || "").toUpperCase() === "PIN RESET REQUEST") {
+          if (isPinResetAnnouncement(a)) {
             const tb = String(a.target_branch || "ALL").toUpperCase();
             if (!locked || tb === "ALL" || tb === locked) {
               list.push({
                 nid: `pin_reset_${a.id}`,
+                announcementId: a.id,
                 category: "PIN_RESET",
+                transferId: "",
                 badge: "🔑 PIN RESET",
                 badgeCls: "bg-indigo-600 text-white",
                 cardCls: "bg-indigo-50/80 border-indigo-300 hover:border-indigo-500",
-                title: `PIN Reset: ${esc(a.message || "").split(" ")[0] || "User"}`,
-                sub: `${esc(a.message || "")} • Posted ${formatManilaDate(a.created_at)}`
+                title: `PIN Reset Request (${tb})`,
+                sub: `${String(a.message || "")} • ${formatManilaDate(a.created_at)}`
               });
             }
           }
@@ -1621,6 +1631,7 @@
       const apprCount = notifs.filter(n => n.category === "APPROVAL").length;
       const transitCount = notifs.filter(n => n.category === "IN_TRANSIT").length;
       const updCount = notifs.filter(n => n.category === "UPDATES").length;
+      const pinResetCount = notifs.filter(n => n.category === "PIN_RESET").length;
 
       const headerBadge = $("notifBadgeCount");
       if (headerBadge) {
@@ -1643,19 +1654,24 @@
       if ($("nCountApproval")) $("nCountApproval").textContent = String(apprCount);
       if ($("nCountTransit")) $("nCountTransit").textContent = String(transitCount);
       if ($("nCountUpdates")) $("nCountUpdates").textContent = String(updCount);
-      const pinResetCount = notifs.filter(n => n.category === "PIN_RESET").length;
       if ($("nCountPinReset")) $("nCountPinReset").textContent = String(pinResetCount);
+
       const isAdmin = isAdminOnly(state.activeUser);
-      const pinResetTab = $("notifFilterTabs")?.querySelector('.pin-reset-tab');
+      const pinResetTab = $("notifFilterTabs")?.querySelector(".pin-reset-tab");
       if (pinResetTab) {
         pinResetTab.classList.toggle("hidden", !isAdmin || pinResetCount === 0);
       }
 
+      if (state.notifTabFilter === "PIN_RESET" && (!isAdmin || pinResetCount === 0)) {
+        state.notifTabFilter = "ALL";
+      }
+
       document.querySelectorAll(".notif-tab-btn").forEach(btn => {
         const on = btn.dataset.nfilter === state.notifTabFilter;
+        const isHidden = btn.classList.contains("hidden");
         btn.className = "notif-tab-btn px-2.5 py-1 rounded-lg cursor-pointer " + (on
           ? "bg-slate-900 text-white font-extrabold"
-          : "text-slate-600 hover:bg-white font-bold") + (btn.classList.contains("hidden") ? " hidden" : "");
+          : "text-slate-600 hover:bg-white font-bold") + (btn.dataset.nfilter === "PIN_RESET" ? " pin-reset-tab" : "") + (isHidden ? " hidden" : "");
       });
 
       const visible = state.notifTabFilter === "ALL"
@@ -1673,11 +1689,11 @@
       }
 
       grid.innerHTML = visible.map(n => `
-        <button type="button" data-nid="${esc(n.nid)}" data-category="${esc(n.category)}" class="notif-card text-left rounded-xl border p-3.5 transition shadow-2xs flex flex-col justify-between gap-2 cursor-pointer ${n.cardCls}">
+        <button type="button" data-trid="${esc(n.transferId || "")}" data-annid="${esc(n.announcementId || "")}" data-category="${esc(n.category)}" class="notif-card text-left rounded-xl border p-3.5 transition shadow-2xs flex flex-col justify-between gap-2 cursor-pointer ${n.cardCls}">
           <div class="space-y-1">
             <div class="flex items-center justify-between gap-1.5">
               <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase ${n.badgeCls}">${esc(n.badge)}</span>
-              <span class="text-[10px] font-extrabold text-slate-600">${n.category === "PIN_RESET" ? "Reset PIN" : "Inspect &rarr;"}</span>
+              <span class="text-[10px] font-extrabold text-slate-600">${n.category === "PIN_RESET" ? "Open System Control &rarr;" : "Inspect &rarr;"}</span>
             </div>
             <div class="text-xs font-extrabold text-slate-900 truncate">${esc(n.title)}</div>
             <div class="text-[11px] text-slate-600 line-clamp-2">${esc(n.sub)}</div>
@@ -1688,16 +1704,11 @@
         btn.addEventListener("click", () => {
           const cat = btn.dataset.category;
           if (cat === "PIN_RESET") {
-            toast("PIN Reset request — go to System Control → pos_users to assign a temporary PIN.");
+            toast("Opening System Control → pos_users to assign a temporary PIN...");
+            window.location.href = "./system-control.html";
             return;
           }
-          if (cat === "STOCK_ALERT") {
-            sessionStorage.setItem("JCT_NAV_TO", "inventory.html");
-            sessionStorage.setItem("JCT_NAV_TAB", "age");
-            window.location.href = "./inventory.html";
-            return;
-          }
-          openTransferInspectModal(btn.dataset.nid);
+          openTransferInspectModal(btn.dataset.trid);
         });
       });
     }
@@ -1713,8 +1724,8 @@
       const toB = String(t.to_branch || "").toUpperCase();
       const locked = getLockedUserBranch(state.activeUser);
       const isAdmin = isAdminOnly(state.activeUser);
-      const canApprove = hasTreePermission(state.activeUser,"inv_approve_transfer");
-      const canReceive = hasTreePermission(state.activeUser,"inv_receive_transfer");
+      const canApprove = hasTreePermission(state.activeUser, "inv_approve_transfer");
+      const canReceive = hasTreePermission(state.activeUser, "inv_receive_transfer");
 
       $("inspTrRefBadge").textContent = ref;
       $("inspRoute").textContent = `${fromB} → ${toB}`;
@@ -1847,7 +1858,7 @@
 
       let todayNet = 0, todayUnits = 0, mtdNet = 0;
       const todaySis = new Set();
-      const flMap = {};
+      const flMap = Object.create(null);
 
       state.salesRows.forEach(r => {
         if (lockedBranch && r.branch !== lockedBranch) return;
@@ -1904,7 +1915,7 @@
     function renderAppLaunchers() {
       const apps = state.portalLinks.filter(l =>
         String(l.category || "").toUpperCase() === "APP" &&
-        hasMinRole(state.activeUser,l.min_role) &&
+        hasMinRole(state.activeUser, l.min_role) &&
         hasModuleAccess(state.activeUser, l.slug, MODULE_TREE_PREFIXES)
       );
       $("roleAccessNote").textContent = `Showing ${apps.length} module${apps.length === 1 ? "" : "s"} for role: ${getUserRole(state.activeUser)}`;
@@ -1996,7 +2007,9 @@
     function renderAnnouncements() {
       const locked = getLockedUserBranch(state.activeUser);
       const canManage = isAdminOrBoss(state.activeUser) && state.hasNoticesTable;
+      // Exclude internal PIN Reset Requests from public Store Bulletin board
       const visible = state.announcements.filter(a => {
+        if (isPinResetAnnouncement(a)) return false;
         const tb = String(a.target_branch || "ALL").toUpperCase();
         return !locked || tb === "ALL" || tb === locked;
       });
@@ -2228,13 +2241,14 @@
         });
         state.announcements = state.announcements.filter(a => String(a.id) !== String(id));
         renderAnnouncements();
+        renderNotificationCenter();
         persistHomeSessionCache();
         toast("Bulletin archived.");
       } catch (err) { toast("Archive failed: " + err.message); }
     }
 
     function renderSopLinks() {
-      const sops = state.portalLinks.filter(l => String(l.category || "").toUpperCase() === "SOP" && hasMinRole(state.activeUser,l.min_role));
+      const sops = state.portalLinks.filter(l => String(l.category || "").toUpperCase() === "SOP" && hasMinRole(state.activeUser, l.min_role));
       $("sopLinksGrid").innerHTML = sops.map(s => {
         const href = String(s.url || "").trim();
         if (isValidHref(href)) {
@@ -2567,6 +2581,11 @@
     function initHomeApp() {
       if (window.__HOME_HUB_INIT__) return;
       window.__HOME_HUB_INIT__ = true;
+      if (typeof refreshIcons !== "function" || typeof sbFetch !== "function") {
+        const sub = document.getElementById("manilaClockSub");
+        if (sub) sub.textContent = "Missing jct-shared.js — open via local server inside titanium-portal-2026";
+        return;
+      }
       refreshIcons();
 
       try {
@@ -2589,27 +2608,24 @@
         state.pinResetFormVisible = !state.pinResetFormVisible;
         $("pinResetRequestForm")?.classList.toggle("hidden", !state.pinResetFormVisible);
         if (state.pinResetFormVisible) {
-          $("inResetName")?.focus();
+          resetPinResetFormUi();
           populateResetBranchDropdown();
+          $("inResetName")?.focus();
         }
       });
       $("btnCancelReset").addEventListener("click", () => {
         state.pinResetFormVisible = false;
         $("pinResetRequestForm")?.classList.add("hidden");
-        $("pinResetStatus")?.classList.add("hidden");
-        $("inResetName").value = "";
-        $("inResetBranch").value = "ALL";
+        resetPinResetFormUi();
       });
       $("btnSubmitResetRequest").addEventListener("click", submitPinResetRequest);
       $("btnSignOut").addEventListener("click", handleSignOut);
       $("btnRefreshAll").addEventListener("click", () => refreshEverything(true));
 
-      // Header Notification Bell scrolls smoothly to the permanent Notification Center
       $("btnJumpNotifications").addEventListener("click", () => {
         $("notificationCenterSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
 
-      // Permanent Notification Center filter tabs
       document.querySelectorAll(".notif-tab-btn").forEach(btn => {
         btn.addEventListener("click", () => {
           state.notifTabFilter = btn.dataset.nfilter;
@@ -2677,7 +2693,6 @@
         if (document.visibilityState === "visible" && state.accessSessionId) sendHeartbeat();
       });
 
-      // Hydrate from sessionStorage first (0ms render), then sync fresh in background
       hydrateFromSessionCache();
       refreshEverything(false);
       tryAutoRestoreSession();
