@@ -91,68 +91,48 @@ npx wrangler pages dev .
 
 ## 🔐 Supabase Setup
 
-Run these SQL queries in your Supabase SQL Editor (in order):
+**The portal expects these RPC names exactly** (no `rpc_` prefix — the prefix in a
+URL like `/rest/v1/rpc/verify_staff_pin` is PostgREST, not part of the name):
 
-**Query 01: Enable extensions**
-```sql
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
-```
+| RPC | Purpose |
+|-----|---------|
+| `verify_staff_pin(p_pin text)` | PIN login |
+| `admin_list_users(p_admin_pin text)` | System Control → Users list |
+| `admin_save_user(...)` | System Control → add / edit user |
+| `admin_delete_user(p_admin_pin text, p_id bigint)` | System Control → soft delete |
 
-**Query 02: Staff PIN verification RPC**
-```sql
-CREATE OR REPLACE FUNCTION rpc_verify_staff_pin(p_pin TEXT)
-RETURNS TABLE (id INT, name TEXT, role TEXT, branch TEXT, allowed_modules JSONB)
-LANGUAGE plpgsql AS $$
-BEGIN
-  RETURN QUERY
-  SELECT id, name, role, branch, allowed_modules
-  FROM pos_users
-  WHERE pin = p_pin AND is_active = true;
-END;
-$$;
-```
+### One-shot setup (recommended)
 
-**Query 03: User management RPCs** (for System Control)
-```sql
--- admin_list_users
-CREATE OR REPLACE FUNCTION rpc_admin_list_users(p_admin_pin TEXT)
-RETURNS TABLE (id INT, name TEXT, role TEXT, branch TEXT, allowed_modules JSONB, is_active BOOLEAN)
-LANGUAGE plpgsql AS $$
-BEGIN
-  RETURN QUERY SELECT * FROM pos_users WHERE is_active = true;
-END;
-$$;
+1. Supabase Dashboard → **SQL Editor** → **New query**
+2. Paste the whole of [`supabase/01_seed_users_and_rpcs.sql`](supabase/01_seed_users_and_rpcs.sql)
+3. **Run**
 
--- admin_save_user
-CREATE OR REPLACE FUNCTION rpc_admin_save_user(
-  p_admin_pin TEXT, p_id INT, p_name TEXT, p_pin TEXT,
-  p_role TEXT, p_branch TEXT, p_is_active BOOLEAN, p_allowed_modules JSONB
-) RETURNS VOID LANGUAGE plpgsql AS $$
-BEGIN
-  UPDATE pos_users SET name = p_name, pin = p_pin, role = p_role,
-    branch = p_branch, is_active = p_is_active, allowed_modules = p_allowed_modules
-  WHERE id = p_id;
-END;
-$$;
+That single script:
 
--- admin_delete_user
-CREATE OR REPLACE FUNCTION rpc_admin_delete_user(p_admin_pin TEXT, p_id INT)
-RETURNS VOID LANGUAGE plpgsql AS $$
-BEGIN
-  UPDATE pos_users SET is_active = false WHERE id = p_id;
-END;
-$$;
-```
+- creates `pos_users` (if missing) and adds any missing columns
+- adds a unique index on `pin`
+- seeds **ADMIN `2026`**, **BOSS `1001`**, **STAFF `1111`** (skips existing PINs)
+- replaces `verify_staff_pin` with a table-backed version
+- creates `admin_list_users`, `admin_save_user`, `admin_delete_user`
+- guards user management so only an active **ADMIN** PIN can add/edit/delete
+- prevents deactivating the last active admin
 
-**Query 04: Core tables** (`dsr_2026`, `stock_transfers`, `physical_counts`, `defective_units`, `purchase_orders`, `deliveries_received`, `eod_reports`, `pos_users`, `pos_item_master`, `pos_branches`, `pos_mops`, `pos_brands`, `pos_banks`, `pos_terms`, `pos_frontliners`, `pos_announcements`, `pos_portal_links`, `site_access_logs`)
+### Tables
 
-**Query 05: Row Level Security** — Enable RLS on all tables and create policies for authenticated access.
+`dsr_2026`, `stock_transfers`, `physical_counts`, `defective_units`,
+`purchase_orders`, `deliveries_received`, `eod_reports`, `pos_users`,
+`pos_item_master`, `pos_branches`, `pos_mops`, `pos_brands`, `pos_banks`,
+`pos_terms`, `pos_frontliners`, `pos_announcements`, `pos_portal_links`,
+`site_access_logs`
 
-**Query 06: Seed data** — Insert starter users (ADMIN pin `2026`, BOSS pin `1001`, STAFF pin `1111`).
+### Notes
 
-**Query 07: Materialized views / functions** (optional, for performance)
+- Empty tables are fine — KPIs simply show `0` until transactions exist.
+- The portal still works without this script by using built-in fallback PINs,
+  but System Control's user editor needs the RPCs above.
+- The `anon` key is safe to ship; all write access to users goes through the
+  `SECURITY DEFINER` RPCs, which enforce the ADMIN PIN check.
 
-**Query 08: Storage bucket** `portal-attachments` for PDF/image uploads.
 
 ## 🔑 Default Credentials
 
