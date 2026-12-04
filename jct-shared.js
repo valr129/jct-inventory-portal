@@ -46,6 +46,19 @@ const fmtInt = (n) => Math.round(Number(n) || 0).toLocaleString("en-PH");
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
 
+// ---- Link helpers ----
+// A href is usable when it is non-empty and not a script/void target.
+// Plain relative paths ("./pos.html") and absolute URLs are both allowed.
+function isValidHref(href) {
+  const v = String(href ?? "").trim();
+  if (!v || v === "#") return false;
+  if (/^(javascript|vbscript|data):/i.test(v)) return false;
+  return true;
+}
+function isExternalHref(href) {
+  return /^(https?:)?\/\//i.test(String(href ?? "").trim());
+}
+
 const emptyRow = (cols, msg = "No matching records.") =>
   `<tr><td colspan="${cols}" class="p-5 text-center text-slate-400 italic">${msg}</td></tr>`;
 

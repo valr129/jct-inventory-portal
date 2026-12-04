@@ -568,6 +568,7 @@
     // =========================================================================
     // SESSION GUARD & PRESENCE TRACKING (verifyHomeSessionPin kept locally)
     // =========================================================================
+    async function verifyHomeSessionPin(pin) {
       const clean = String(pin || "").trim();
       if (!clean) return null;
       try {

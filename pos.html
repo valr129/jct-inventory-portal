@@ -1028,49 +1028,6 @@
         }
       }
     }
-      const clean = String(pin || "").trim();
-      if (!clean) return null;
-      try {
-        const { data } = await supabaseRestFetch("rpc/verify_staff_pin", { method: "POST", body: { p_pin: clean } });
-        if (Array.isArray(data) && data.length > 0) {
-          const u = data[0];
-          const userObj = {
-            id: u.id,
-            name: String(u.name || "").toUpperCase(),
-            role: String(u.role || "STAFF").toUpperCase(),
-            branch: String(u.branch || "ALL").toUpperCase(),
-            allowed_modules: parseAllowedModules(u.allowed_modules),
-            pin: clean,
-            source: "RPC"
-          };
-          writeCachedPinUser(clean, userObj);
-          return userObj;
-        }
-        return null;
-      } catch (_) {
-        try {
-          const { data } = await supabaseRestFetch(`pos_users?select=id,name,pin,role,branch,allowed_modules,is_active&pin=eq.${encodeURIComponent(clean)}&is_active=eq.true&limit=1`);
-          if (Array.isArray(data) && data.length > 0) {
-            const u = data[0];
-            const userObj = {
-              id: u.id,
-              name: String(u.name || "").toUpperCase(),
-              role: String(u.role || "STAFF").toUpperCase(),
-              branch: String(u.branch || "ALL").toUpperCase(),
-              allowed_modules: parseAllowedModules(u.allowed_modules),
-              pin: clean,
-              source: "SQL"
-            };
-            writeCachedPinUser(clean, userObj);
-            return userObj;
-          }
-          return null;
-        } catch (err) {
-          const fb = FALLBACK_STARTER_USERS.find(u => u.pin === clean);
-          return fb ? { ...fb, source: "FALLBACK" } : "OFFLINE_TRUST";
-        }
-      }
-    }
 
     function applyVerifiedUserToUi(user) {
       user.allowed_modules = parseAllowedModules(user.allowed_modules);

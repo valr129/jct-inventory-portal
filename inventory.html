@@ -895,6 +895,7 @@
     // =========================================================================
     // SESSION & PIN AUTH (verifyHomeSessionPin kept locally due to different return type)
     // =========================================================================
+    async function verifyHomeSessionPin(pin) {
       const clean = String(pin || "").trim();
       if (!clean) return null;
       try {
