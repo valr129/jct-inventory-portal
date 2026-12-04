@@ -1,0 +1,42 @@
+# =============================================================================
+# Cloudflare Pages Configuration — JCT Inventory & Sales Control
+# =============================================================================
+# https://developers.cloudflare.com/pages/platform/wrangler-configuration/
+
+name = "jct-inventory-portal"
+production_date = "2026-12-04"
+
+# Build settings — no build step required (static HTML)
+[build]
+  command = "echo 'Static portal — no build step'"
+  destination = "."
+
+# Environment variables — set these in Cloudflare Dashboard:
+# Pages → Your Project → Settings → Environment variables
+# Add: SUPABASE_URL, SUPABASE_KEY, LOGISTICS_API_URL
+# These are available at build time via process.env for the build script.
+
+[env.production]
+  # Optional: set default values here (overridden by dashboard settings)
+  # SUPABASE_URL = "https://pomqrlmmytveiyxpvjxw.supabase.co"
+
+[env.preview]
+  # Preview environment defaults
+
+# =============================================================================
+# DEPLOYMENT STEPS:
+# 1. Push to GitHub
+# 2. Cloudflare Dashboard → Pages → Create project → Connect GitHub repo
+# 3. Build command: leave empty (or "echo done")
+# 4. Build output directory: . (root)
+# 5. Add environment variables in Settings → Environment variables:
+#    - SUPABASE_URL
+#    - SUPABASE_KEY
+#    - LOGISTICS_API_URL
+# 6. Deploy!
+#
+# For local testing:
+#   cp .env.example .env
+#   node build.js   (generates jct-config.js from env vars)
+#   npx wrangler pages dev .   (requires wrangler CLI)
+# =============================================================================

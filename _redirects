@@ -1,0 +1,17 @@
+# =============================================================================
+# Cloudflare Pages Redirects — JCT Inventory & Sales Control
+# =============================================================================
+# SPA fallback: all routes serve index.html (client-side routing)
+# Static assets (CSS, JS, images) are served directly by Cloudflare
+
+# API-like routes could be proxied here if needed in the future
+# Example: /api/*  https://api.example.com/splat  200
+
+# Catch-all: serve index.html for any path (enables direct links to subpages)
+/*    /index.html   200
+
+# =============================================================================
+# HOW TO USE:
+# Upload this file with your site to Cloudflare Pages.
+# Cloudflare automatically reads _redirects at deploy time.
+# =============================================================================

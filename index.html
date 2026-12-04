@@ -1,0 +1,2690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>JCT Inventory &amp; Sales Control — 2026 Command Center</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 0.9s linear infinite; }
+    .cockpit-bg {
+      background: radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.22), transparent 36%),
+                  radial-gradient(circle at 88% 18%, rgba(99, 102, 241, 0.24), transparent 38%),
+                  linear-gradient(135deg, #020617 0%, #0f172a 55%, #0b1f2a 100%);
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen pb-14">
+
+  <!-- TOP EXECUTIVE DARK COCKPIT DECK -->
+  <div class="cockpit-bg text-white border-b border-slate-800 shadow-lg">
+    <header class="border-b border-white/10 bg-slate-950/60 backdrop-blur-md sticky top-0 z-40">
+      <div class="w-full max-w-[1600px] mx-auto px-3.5 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-indigo-500 flex items-center justify-center shadow-md shrink-0">
+            <i data-lucide="layers" class="w-5 h-5 text-white"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">JCT Inventory &amp; Sales Control</h1>
+              <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-white/10 text-teal-200 border border-white/15">
+                JANBC • CABL • TITANIUM
+              </span>
+              <span class="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30" title="HTTPS + Security Headers + Server-Side PIN Protection">
+                <span>🛡️</span>
+                <span>Secured</span>
+              </span>
+              <span id="livePulsePill" class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="liveSyncLabel">Ready</span>
+              </span>
+            </div>
+            <p id="manilaClockSub" class="text-[11px] text-slate-400 truncate">Asia/Manila • Multi-Branch Retail Operations</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <button id="btnJumpNotifications" type="button" class="relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs font-extrabold transition cursor-pointer" title="Jump to Notification Center Panel">
+            <i data-lucide="bell" class="w-3.5 h-3.5 text-amber-300"></i>
+            <span class="hidden sm:inline">Notifications</span>
+            <span id="notifBadgeCount" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white leading-none">0</span>
+          </button>
+
+          <button id="btnOpenMonitor" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 text-xs font-extrabold transition cursor-pointer" title="Admin/Boss Only: Live Viewers &amp; Time-In/Out Logsheet">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="monitorBtnLabel">Viewing Now &amp; Logs</span>
+          </button>
+
+          <button id="btnManageLinks" type="button" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 text-xs font-bold transition cursor-pointer" title="Configure Portal URLs &amp; SOP Quick-Links">
+            <i data-lucide="link" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Manage Links</span>
+          </button>
+
+          <button id="btnRefreshAll" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-100 border border-white/15 text-xs font-semibold transition cursor-pointer" title="Force Fresh Sync of Sales, Stock, Transfers &amp; Notices">
+            <i id="refreshSpinIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span class="hidden md:inline">Refresh</span>
+          </button>
+
+          <div class="flex items-center gap-1.5 bg-white/10 border border-white/15 rounded-xl px-2.5 py-1 text-[11px] text-slate-200">
+            <i data-lucide="user-check" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
+            <span id="userLabel" class="font-bold text-white max-w-[155px] truncate">Sign In...</span>
+            <button id="btnSignOut" type="button" class="hidden ml-1 px-1.5 py-0.5 rounded-md bg-white/10 hover:bg-rose-500/30 text-slate-200 hover:text-rose-200 border border-white/10 text-[10px] font-bold cursor-pointer" title="Sign Out &amp; Stamp Time-Out">Out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="w-full max-w-[1600px] mx-auto px-3.5 sm:px-6 pt-5 pb-6 space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="scopePill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-500/20 text-teal-200 border border-teal-400/30">
+              <i data-lucide="building-2" class="w-3 h-3"></i>
+              <span id="scopePillText">Loading Scope...</span>
+            </span>
+            <span id="stockSyncBadge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 text-slate-300 border border-white/10">
+              <i data-lucide="package" class="w-3 h-3 text-teal-300"></i>
+              <span id="stockSyncText">Loading Stock Catalog...</span>
+            </span>
+            <a id="fifoAlertPill" href="./inventory.html" class="hidden inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-500/25 hover:bg-amber-500/35 text-amber-200 border border-amber-400/50 transition">
+              <span>⏳</span>
+              <span id="fifoAlertText">0 Near 6-Mo FIFO Priority</span>
+            </a>
+          </div>
+          <h2 id="heroGreeting" class="text-xl sm:text-2xl font-black tracking-tight text-white">Welcome to JCT Inventory &amp; Sales Control</h2>
+          <p id="heroSubtext" class="text-xs sm:text-sm text-slate-300">Unified command hub for Overview, Inventory (Transfer • SOH • P.Count • FIFO • Defective), Purchase Order, POS &amp; System Control.</p>
+        </div>
+
+        <div class="bg-white/10 backdrop-blur-xs border border-white/15 rounded-2xl px-4 py-3 flex items-center gap-3 max-w-md w-full lg:w-auto shrink-0">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-sm shrink-0">
+            <i data-lucide="trophy" class="w-5 h-5 text-slate-950"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Top Performer Today</div>
+            <div id="topPerformerMain" class="text-xs sm:text-sm font-extrabold text-white truncate">Waiting for today's sales...</div>
+            <div id="topPerformerSub" class="text-[11px] text-slate-300 truncate">Updates live from POS</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TODAY'S LIVE PULSE KPI STRIP -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white/10 backdrop-blur-xs border border-white/15 rounded-2xl p-4 hover:bg-white/[0.13] transition">
+          <div class="flex items-center justify-between gap-2">
+            <span id="kpiSalesLabel" class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-300">Today's Net Sales</span>
+            <i data-lucide="banknote" class="w-4 h-4 text-emerald-400"></i>
+          </div>
+          <div id="kpiTodaySales" class="mt-1.5 text-xl sm:text-2xl font-black text-white truncate">₱0.00</div>
+          <div id="kpiTodaySalesSub" class="mt-1 text-[11px] text-emerald-300 truncate">0 transactions today</div>
+        </div>
+
+        <div class="bg-white/10 backdrop-blur-xs border border-white/15 rounded-2xl p-4 hover:bg-white/[0.13] transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-300">Units Sold Today</span>
+            <i data-lucide="smartphone" class="w-4 h-4 text-sky-400"></i>
+          </div>
+          <div id="kpiTodayUnits" class="mt-1.5 text-xl sm:text-2xl font-black text-white">0</div>
+          <div id="kpiMonthSalesSub" class="mt-1 text-[11px] text-slate-300 truncate">MTD: ₱0.00</div>
+        </div>
+
+        <div class="bg-white/10 backdrop-blur-xs border border-white/15 rounded-2xl p-4 hover:bg-white/[0.13] transition">
+          <div class="flex items-center justify-between gap-2">
+            <span id="kpiSohLabel" class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-300">Current Stock (SOH)</span>
+            <i data-lucide="boxes" class="w-4 h-4 text-teal-400"></i>
+          </div>
+          <div id="kpiSohUnits" class="mt-1.5 text-xl sm:text-2xl font-black text-teal-300">0</div>
+          <div id="kpiSohSub" class="mt-1 text-[11px] text-slate-300 truncate">Sellable Stock on Hand</div>
+        </div>
+
+        <div class="bg-white/10 backdrop-blur-xs border border-white/15 rounded-2xl p-4 hover:bg-white/[0.13] transition">
+          <div class="flex items-center justify-between gap-2">
+            <span id="kpiPoLabel" class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-300">Incoming Open PO</span>
+            <i data-lucide="truck" class="w-4 h-4 text-amber-400"></i>
+          </div>
+          <div id="kpiPoBal" class="mt-1.5 text-xl sm:text-2xl font-black text-amber-300">0</div>
+          <div id="kpiPoSub" class="mt-1 text-[11px] text-slate-300 truncate">Unserved PO units in pipeline</div>
+        </div>
+      </section>
+
+      <!-- 8-BRANCH LIVE CHECK-IN BOARD (ADMIN & BOSS ONLY) -->
+      <section id="branchCheckinSection" class="hidden bg-slate-950/55 border border-white/15 rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Live Branch Roll-Call &amp; Check-In Board (Admin / Boss Only)</h3>
+            <span id="checkinSummaryPill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">0 / 8 active</span>
+          </div>
+          <div class="flex items-center gap-3 text-[10px] font-semibold text-slate-400">
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Viewing Now</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Visited Today</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-600"></span>No Check-In</span>
+          </div>
+        </div>
+        <div id="branchCheckinGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="w-full max-w-[1600px] mx-auto px-3.5 sm:px-6 pt-5 space-y-6">
+
+    <!-- ===================================================================== -->
+    <!-- PERMANENT NOTIFICATION CENTER PANEL (ALWAYS VISIBLE ON HOME PAGE)     -->
+    <!-- ===================================================================== -->
+    <section id="notificationCenterSection" class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-5 space-y-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+            <i data-lucide="bell-ring" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Notification Center &amp; Action Queue</h2>
+              <span id="notifPanelBadge" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-700">0 active</span>
+            </div>
+            <p id="notifPanelSub" class="text-[11px] text-slate-500">Click any notification card to inspect full details and Approve, Reject, or Confirm Receipt</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <div id="notifFilterTabs" class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-[11px] font-bold">
+            <button type="button" data-nfilter="ALL" class="notif-tab-btn px-2.5 py-1 rounded-lg bg-slate-900 text-white cursor-pointer">
+              All (<span id="nCountAll">0</span>)
+            </button>
+            <button type="button" data-nfilter="APPROVAL" class="notif-tab-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-white cursor-pointer">
+              ⏳ Approvals (<span id="nCountApproval">0</span>)
+            </button>
+            <button type="button" data-nfilter="IN_TRANSIT" class="notif-tab-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-white cursor-pointer">
+              🚚 In Transit (<span id="nCountTransit">0</span>)
+            </button>
+            <button type="button" data-nfilter="UPDATES" class="notif-tab-btn px-2.5 py-1 rounded-lg text-slate-600 hover:bg-white cursor-pointer">
+              ❌ Updates (<span id="nCountUpdates">0</span>)
+            </button>
+            <button type="button" data-nfilter="PIN_RESET" class="notif-tab-btn pin-reset-tab px-2.5 py-1 rounded-lg text-slate-600 hover:bg-white cursor-pointer hidden">
+              🔑 PIN Reset (<span id="nCountPinReset">0</span>)
+            </button>
+          </div>
+          <a href="./inventory.html" class="px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-extrabold transition">
+            Transfers Ledger &rarr;
+          </a>
+        </div>
+      </div>
+
+      <div id="notifListGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div class="col-span-full rounded-xl bg-slate-50 border border-dashed border-slate-300 p-4 text-center text-xs text-slate-400 italic">
+          Checking for pending approvals and incoming shipments...
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 QUICK LAUNCH PORTALS -->
+    <section class="space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Quick Launch Portals (5 Core Modules)</h2>
+          <p class="text-[11px] text-slate-500">1. Overview • 2. Inventory • 3. Purchase Order • 4. POS • 5. System Control</p>
+        </div>
+        <span id="roleAccessNote" class="text-[11px] font-semibold text-slate-500"></span>
+      </div>
+      <div id="appLauncherGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5"></div>
+    </section>
+
+    <!-- PINNED STORE BULLETIN & PROMO BOARD (EDITABLE + PDF / IMAGE ATTACHMENTS) -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+            <i data-lucide="megaphone" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Pinned Store Bulletin &amp; Promo Board</h2>
+            <p id="noticesSub" class="text-[11px] text-slate-500">Live announcements, promo flyers &amp; PDF mechanics synced from Supabase</p>
+          </div>
+        </div>
+        <button id="btnOpenPostNotice" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition cursor-pointer">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>Post Notice</span>
+        </button>
+      </div>
+
+      <div id="noticesList" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-400 italic">Loading store announcements...</div>
+      </div>
+    </section>
+
+    <!-- INSTANT ALL-BRANCH STOCK & IMEI CHECKER -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 flex items-center justify-center shrink-0">
+            <i data-lucide="scan-search" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Instant All-Branch Stock &amp; IMEI Checker</h2>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">All 8 Branches Visible</span>
+            </div>
+            <p class="text-[11px] text-slate-500">Check which store holds an available unit right now—type a Model, Item Code, Color, or 15-digit IMEI.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer select-none">
+            <input id="chkStockIncludeSales" type="checkbox" checked class="rounded border-slate-300 text-teal-600 focus:ring-teal-500" />
+            <span>Deduct Supabase Sales</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="relative">
+        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+        <input id="inQuickStockSearch" type="text" placeholder="Type model, code, color, or scan IMEI (e.g. SM-A566, S25, 256GB, BLACK, or 35812...)..." class="w-full bg-slate-50 border-2 border-slate-200 focus:border-teal-500 focus:bg-white rounded-xl pl-10 pr-24 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 outline-none transition" />
+        <button id="btnClearQuickStock" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-[11px] font-bold text-slate-700 cursor-pointer">Clear</button>
+      </div>
+
+      <div id="quickStockResults" class="space-y-2.5">
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 text-center text-xs text-slate-500">
+          Start typing any <strong>Model / Item Code / IMEI</strong> above to instantly see which branches have units on hand.
+        </div>
+      </div>
+    </section>
+
+    <!-- STORE QUICK-LINKS & SOP DIRECTORY -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center shrink-0">
+            <i data-lucide="book-open" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Store Quick-Links &amp; SOP Directory</h2>
+            <p class="text-[11px] text-slate-500">Price lists, Care+ guides, bank installment matrices &amp; admin support</p>
+          </div>
+        </div>
+      </div>
+      <div id="sopLinksGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    </section>
+  </main>
+
+  <!-- MASTER STAFF PIN SIGN-IN GATE MODAL -->
+  <div id="pinGateModal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="text-center space-y-1.5">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-600 to-indigo-600 flex items-center justify-center shadow-md">
+          <i data-lucide="shield-check" class="w-6 h-6 text-white"></i>
+        </div>
+        <h2 class="text-base font-extrabold text-slate-900">JCT Inventory &amp; Sales Control</h2>
+        <p class="text-xs text-slate-500">JANBC • CABL • Titanium — Enter your Staff PIN once to unlock all modules.</p>
+      </div>
+
+      <div id="pinRedirectNotice" class="hidden rounded-xl px-3 py-2 text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 text-center">
+        Please sign in on the Home Portal first to access subpages.
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="inStaffPin" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Personal Access PIN</label>
+          <input id="inStaffPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter 4–6 digit PIN" class="w-full bg-slate-50 border-2 border-slate-300 focus:border-teal-500 rounded-xl px-4 py-3 text-center text-lg font-mono font-extrabold tracking-[0.35em] text-slate-900 outline-none" />
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+          <input id="chkRememberPin" type="checkbox" checked class="rounded border-slate-300 text-teal-600 focus:ring-teal-500" />
+          <span>Keep me signed in across all modules on this device</span>
+        </label>
+
+        <div id="pinGateError" class="hidden rounded-xl px-3 py-2 text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200"></div>
+
+        <button id="btnPinSubmit" type="button" class="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 text-white text-sm font-extrabold shadow-xs transition cursor-pointer">
+          Sign In &amp; Open Portal
+        </button>
+
+        <button id="btnForgotPin" type="button" class="w-full py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-slate-400 hover:text-teal-400 border border-white/10 transition">
+          Forgot PIN? Request Reset
+        </button>
+      </div>
+
+      <!-- PIN RESET REQUEST FORM (shown after clicking "Forgot PIN?") -->
+      <div id="pinResetRequestForm" class="hidden space-y-3 border-t border-slate-200 pt-3">
+        <div class="text-center">
+          <span class="text-[10px] font-bold uppercase text-slate-500">PIN Reset Request</span>
+          <p class="text-[10px] text-slate-400 mt-1">Admin will review &amp; assign a temporary PIN.</p>
+        </div>
+        <div>
+          <label for="inResetName" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Full Name</label>
+          <input id="inResetName" type="text" placeholder="e.g. MARIA SANTOS" class="w-full bg-slate-50 border-2 border-slate-300 focus:border-teal-500 rounded-xl px-3 py-2 text-xs font-semibold uppercase" />
+        </div>
+        <div>
+          <label for="inResetBranch" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Branch</label>
+          <select id="inResetBranch" class="w-full bg-slate-50 border-2 border-slate-300 focus:border-teal-500 rounded-xl px-3 py-2 text-xs font-bold">
+            <option value="ALL">All Branches</option>
+          </select>
+        </div>
+        <div class="flex gap-2">
+          <button id="btnCancelReset" type="button" class="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-600 transition">
+            Cancel
+          </button>
+          <button id="btnSubmitResetRequest" type="button" class="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow-xs transition cursor-pointer">
+            Submit Request
+          </button>
+        </div>
+        <div id="pinResetStatus" class="hidden text-center py-2">
+          <p class="text-[10px] text-emerald-700 font-semibold bg-emerald-50 rounded-xl px-3 py-1 border border-emerald-200">Request submitted — Admin will contact you with a temporary PIN.</p>
+        </div>
+      </div>
+
+      <p class="text-[10px] text-center text-slate-400">Powered by Supabase <code class="font-mono">pos_users</code> • JCT Retail Group</p>
+    </div>
+  </div>
+
+  <!-- ADMIN / BOSS ONLY: LIVE VIEWERS & ACCESS LOGSHEET MODAL -->
+  <div id="monitorModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white w-full max-w-5xl rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <div>
+            <h3 class="text-sm sm:text-base font-extrabold">Live Viewers &amp; Time-In / Time-Out Logsheet</h3>
+            <p class="text-[11px] text-slate-300">Visible only to <span class="text-emerald-300 font-bold">ADMIN</span> &amp; <span class="text-emerald-300 font-bold">BOSS</span> • Tracks all 5 Portal Modules</p>
+          </div>
+        </div>
+        <button id="btnCloseMonitor" type="button" class="p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-5 flex-1">
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <h4 class="text-xs font-extrabold uppercase text-slate-700">🟢 Currently Viewing Right Now</h4>
+              <span id="liveViewersCount" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800">0 online</span>
+            </div>
+            <button id="btnRefreshLogs" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">
+              <i id="logsSpinIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Refresh Now</span>
+            </button>
+          </div>
+          <div id="liveViewersList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        </div>
+
+        <div class="space-y-3 border-t border-slate-200 pt-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-extrabold uppercase text-slate-700">📋 Access Logsheet (Time-In &amp; Time-Out History)</h4>
+              <p id="logsheetCountSub" class="text-[11px] text-slate-500">Asia/Manila timestamps</p>
+            </div>
+            <button id="btnExportLogsCsv" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Export Logsheet CSV</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <div class="flex items-center gap-1">
+              <input id="fLogDate" type="date" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold" />
+              <button id="btnClearLogDate" type="button" class="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-600 shrink-0 cursor-pointer">All</button>
+            </div>
+            <select id="fLogPage" class="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold">
+              <option value="ALL">All Modules</option>
+              <option value="Home Command Hub">Home Command Hub</option>
+              <option value="Overview Module">1. Overview</option>
+              <option value="Inventory Module">2. Inventory</option>
+              <option value="Purchase Order Module">3. Purchase Order</option>
+              <option value="POS Module">4. POS</option>
+              <option value="System Control Module">5. System Control</option>
+            </select>
+            <input id="fLogSearch" type="text" placeholder="Search Name, Branch, Role, Device..." class="sm:col-span-2 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold" />
+          </div>
+
+          <div class="overflow-x-auto max-h-[340px] overflow-y-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left text-xs whitespace-nowrap">
+              <thead class="bg-slate-50 sticky top-0 border-b border-slate-200 text-[10px] uppercase text-slate-500">
+                <tr>
+                  <th class="p-2.5">Date</th>
+                  <th class="p-2.5">Viewer Name</th>
+                  <th class="p-2.5">Role</th>
+                  <th class="p-2.5">Branch</th>
+                  <th class="p-2.5">Module / Page</th>
+                  <th class="p-2.5">Device</th>
+                  <th class="p-2.5">Time In</th>
+                  <th class="p-2.5">Time Out</th>
+                  <th class="p-2.5 text-right">Duration</th>
+                </tr>
+              </thead>
+              <tbody id="tAccessLogs" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN / BOSS ONLY: CREATE OR EDIT STORE BULLETIN MODAL (WITH PDF/IMAGE UPLOAD) -->
+  <div id="postNoticeModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-5 shadow-2xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 id="noticeModalTitle" class="text-base font-extrabold text-slate-900">Post Store Bulletin / Promo</h3>
+          <p class="text-xs text-slate-500">Attach a promo poster image or PDF mechanics (max 10 MB) — pins live to all selected branches.</p>
+        </div>
+        <button id="btnClosePostNotice" type="button" class="p-1 text-slate-400 hover:text-slate-700 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="inNoticeTitle" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Headline / Promo Title *</label>
+          <input id="inNoticeTitle" type="text" placeholder="e.g. Dec Payday Promo: Free 25W Adapter" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="inNoticePriority" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Priority Tag</label>
+            <select id="inNoticePriority" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold">
+              <option value="PROMO">🟢 PROMO / FREEBIE</option>
+              <option value="URGENT">🔴 URGENT MEMO</option>
+              <option value="INFO">🔵 GENERAL INFO</option>
+            </select>
+          </div>
+          <div>
+            <label for="inNoticeBranch" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Target Branch</label>
+            <select id="inNoticeBranch" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold"></select>
+          </div>
+        </div>
+        <div>
+          <label for="inNoticeMsg" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Full Message / Mechanics *</label>
+          <textarea id="inNoticeMsg" rows="3" placeholder="Type promo rules, SRP drop details, or store instructions..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-teal-500"></textarea>
+        </div>
+
+        <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50/80 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="inNoticeAttachment" class="text-[10px] font-extrabold uppercase text-slate-600">📎 Attach PDF or Promo Image (Optional)</label>
+            <span class="text-[10px] text-slate-400">PDF, PNG, JPG, WEBP, GIF (max 10 MB)</span>
+          </div>
+
+          <input id="inNoticeAttachment" type="file" accept=".pdf,image/*" class="hidden" />
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="btnPickNoticeFile" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold cursor-pointer">
+              <i data-lucide="paperclip" class="w-3.5 h-3.5"></i>
+              <span id="btnPickNoticeFileLabel">Choose PDF or Image</span>
+            </button>
+            <button id="btnClearNoticeFile" type="button" class="hidden px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer">
+              Remove Attachment
+            </button>
+          </div>
+
+          <div id="noticeAttachmentPreview" class="hidden pt-1"></div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+        <button id="btnCancelPostNotice" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold cursor-pointer">Cancel</button>
+        <button id="btnSubmitNotice" type="button" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold cursor-pointer">Publish Bulletin</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL-SCREEN IMAGE LIGHTBOX PREVIEW MODAL -->
+  <div id="attachmentLightboxModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="relative max-w-4xl w-full flex flex-col items-center gap-3">
+      <div class="w-full flex items-center justify-between text-white">
+        <span id="lightboxTitle" class="text-xs sm:text-sm font-bold truncate">Promo Attachment</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="lightboxDownloadLink" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold">Open Full Size</a>
+          <button id="btnCloseLightbox" type="button" class="p-1.5 rounded-xl bg-white/15 hover:bg-rose-500/40 text-white cursor-pointer">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+      <img id="lightboxImg" src="" alt="Promo Poster" class="max-h-[82vh] w-auto rounded-2xl shadow-2xl border border-white/15 object-contain bg-slate-900" />
+    </div>
+  </div>
+
+  <!-- ADMIN ONLY: MANAGE PORTAL URLS & SOP QUICK-LINKS MODAL -->
+  <div id="manageLinksModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm sm:text-base font-extrabold">Manage 5 Module URLs &amp; Store SOP Links</h3>
+          <p class="text-[11px] text-slate-300">Default routes: <code class="font-mono">./overview.html</code>, <code class="font-mono">./inventory.html</code>, <code class="font-mono">./po.html</code>, <code class="font-mono">./pos.html</code>, <code class="font-mono">./system-control.html</code></p>
+        </div>
+        <button id="btnCloseLinksModal" type="button" class="p-1 text-slate-300 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="linksEditorBody" class="p-4 sm:p-5 overflow-y-auto space-y-3 flex-1"></div>
+
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-[11px] text-slate-500">Supports relative paths (e.g. <code class="font-mono">./pos.html</code>) or full <code class="font-mono">https://</code> URLs.</span>
+        <div class="flex gap-2">
+          <button id="btnCancelLinks" type="button" class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-xs font-semibold cursor-pointer">Cancel</button>
+          <button id="btnSaveAllLinks" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold cursor-pointer">Save Links to Supabase</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POP-UP STOCK TRANSFER INSPECTION & APPROVAL / RECEIVING MODAL -->
+  <div id="transferInspectModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-start justify-between gap-2">
+        <div>
+          <span id="inspTrRefBadge" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-teal-500/25 text-teal-200 border border-teal-400/30">JCT-TRF-...</span>
+          <h3 class="text-sm sm:text-base font-extrabold mt-1">Stock Transfer Request Details</h3>
+        </div>
+        <button id="btnCloseInspectModal" type="button" class="p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-3.5 flex-1 text-xs">
+        <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div>
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Transfer Route</span>
+            <div id="inspRoute" class="text-sm font-black text-slate-900 mt-0.5">SES MEGA &rarr; SES GC</div>
+          </div>
+          <div id="inspStatusBadge"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Transfer Date</span>
+            <strong id="inspDate" class="text-slate-900">—</strong>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Requested By</span>
+            <strong id="inspRequester" class="text-slate-900">—</strong>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Approval Scope</span>
+            <strong id="inspApprover" class="text-indigo-800">All Authorized Approvers</strong>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Quantity</span>
+            <strong id="inspQty" class="text-teal-800 text-sm">1 unit</strong>
+          </div>
+        </div>
+
+        <div class="bg-indigo-50/60 border border-indigo-200 rounded-xl p-3 space-y-1">
+          <span class="text-[10px] font-extrabold uppercase text-indigo-800 block">Unit / Item Details</span>
+          <div id="inspCode" class="font-mono text-sm font-black text-indigo-900">—</div>
+          <div id="inspGrouped" class="font-semibold text-slate-700">—</div>
+          <div id="inspImei" class="font-mono text-xs font-bold text-slate-800 pt-0.5">IMEI: —</div>
+        </div>
+
+        <div id="inspNotesBox" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <span class="text-[10px] font-bold uppercase text-slate-400 block">Request Notes / Rider</span>
+          <p id="inspNotes" class="text-slate-700 font-medium mt-0.5"></p>
+        </div>
+
+        <div id="inspRejectReasonBox" class="hidden rounded-xl border border-rose-200 bg-rose-50/70 p-3 space-y-1.5">
+          <label for="inInspRejectReason" class="block text-[10px] font-extrabold uppercase text-rose-800">Rejection Reason (Required if Rejecting)</label>
+          <input id="inInspRejectReason" type="text" placeholder="e.g. Unit needed for walk-in reservation at branch" class="w-full bg-white border border-rose-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900" />
+        </div>
+      </div>
+
+      <div id="inspActionFooter" class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-end gap-2"></div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden fixed bottom-5 right-4 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg max-w-sm"></div>
+
+  <script src="jct-config.js"></script>
+  <script src="jct-shared.js"></script>
+  <script>
+    // =========================================================================
+    // CONFIG — HOME COMMAND HUB (SPEED UPGRADE + PERMANENT NOTIFICATIONS)
+    // =========================================================================
+    const CURRENT_PAGE_NAME = "Home Command Hub";
+    const CACHE_LOGISTICS_KEY = "JCT_CACHE_LOGISTICS_2026";
+    const CACHE_HOME_SNAP_KEY = "JCT_CACHE_HOME_SNAP_2026";
+    const LOCAL_LINKS_FALLBACK_KEY = "JCT_PORTAL_LINKS_5MOD_2026";
+
+    const BUILTIN_MODULE_URLS = {
+      app_overview: "./overview.html",
+      app_inventory: "./inventory.html",
+      app_po: "./po.html",
+      app_pos: "./pos.html",
+      app_sys_control: "./system-control.html"
+    };
+
+    const DEFAULT_FIVE_MODULES = [
+      { slug: "app_overview", category: "APP", title: "1. Overview", subtitle: "Executive dashboard, sales trends, Top Frontliners & live Unit/IMEI Tracker", url: "./overview.html", icon: "layout-dashboard", min_role: "STAFF", sort_order: 10 },
+      { slug: "app_inventory", category: "APP", title: "2. Inventory", subtitle: "Stock Transfer, SOH, Excel P.Count, P.Count vs SOH (date range), FIFO 6-Mo Aging & Defective", url: "./inventory.html", icon: "boxes", min_role: "STAFF", sort_order: 20 },
+      { slug: "app_po", category: "APP", title: "3. Purchase Order", subtitle: "Create PO, Receive Delivery, open PO balances, supplier deliveries & fill rates", url: "./po.html", icon: "truck", min_role: "STAFF", sort_order: 30 },
+      { slug: "app_pos", category: "APP", title: "4. POS", subtitle: "Reservation Slip (auto-pull Ref#), Collection / AR, Sales Invoice & Sales Return", url: "./pos.html", icon: "shopping-cart", min_role: "STAFF", sort_order: 40 },
+      { slug: "app_sys_control", category: "APP", title: "5. System Control", subtitle: "Editable Supabase tables for Transactions, Users, Branches, MOPs & Lookup Lists", url: "./system-control.html", icon: "sliders-horizontal", min_role: "ADMIN", sort_order: 50 }
+    ];
+
+    const DEFAULT_SOP_LINKS = [
+      { slug: "sop_pricelist", category: "SOP", title: "Official 2026 Price List & Promos", subtitle: "Latest SRP, trade-in tokens & freebie mechanics", url: "", icon: "file-spreadsheet", min_role: "STAFF", sort_order: 10 },
+      { slug: "sop_careplus", category: "SOP", title: "Samsung Care+ Enrollment Guide", subtitle: "Step-by-step attach rules & claim SOPs", url: "", icon: "shield-check", min_role: "STAFF", sort_order: 20 },
+      { slug: "sop_banks", category: "SOP", title: "Installment Bank & Term Matrix", subtitle: "0% installment terminals, terms & Home Credit / Salmon guide", url: "", icon: "credit-card", min_role: "STAFF", sort_order: 30 },
+      { slug: "sop_support", category: "SOP", title: "IT & Admin Support Desk", subtitle: "Report IMEI discrepancies, void requests & PIN resets", url: "", icon: "headphones", min_role: "STAFF", sort_order: 40 }
+    ];
+
+    const FALLBACK_BRANCHES = [
+      { name: "SES MEGA", shortLabel: "SES MEGA" },
+      { name: "SES GC", shortLabel: "SES GC" },
+      { name: "AYALA", shortLabel: "AYALA" },
+      { name: "SES CALOOCAN", shortLabel: "SES CAL" },
+      { name: "TMEI MEGA", shortLabel: "TMEI MEGA" },
+      { name: "TMEI GC", shortLabel: "TMEI GC" },
+      { name: "ONLINE", shortLabel: "ONLINE" },
+      { name: "SPS SAN PEDRO", shortLabel: "SAN PEDRO" }
+    ];
+
+    const CARE_PLUS_RE = /(^|[\s\-\/(])(SAMSUNG\s*CARE\s*(\+|PLUS)?|CARE\+|SC\+|S-?CARE\s*(\+|PLUS)?)($|[\s\-\/)])/i;
+
+    const state = {
+      activeUser: null,
+      accessSessionId: "",
+      accessTimeInMs: 0,
+      heartbeatTimer: null,
+      monitorPollTimer: null,
+      branches: [...FALLBACK_BRANCHES],
+      salesRows: [],
+      poRows: [],
+      delivRows: [],
+      allTransfers: [],
+      transfersRows: [],
+      defectiveRows: [],
+      notificationsList: [],
+      notifTabFilter: "ALL",
+      activeInspectTransferId: "",
+      todayReceiptsCount: 0,
+      nearSixMonthCount: 0,
+      overSixMonthCount: 0,
+      announcements: [],
+      editingNoticeId: null,
+      existingNoticeAttachment: null,
+      removeExistingAttachment: false,
+      selectedNoticeFile: null,
+      portalLinks: [],
+      hasLinksTable: false,
+      hasNoticesTable: false,
+      accessLogs: [],
+      logFilterDate: "",
+      logFilterPage: "ALL",
+      logFilterSearch: "",
+      quickStockQuery: "",
+      deductSalesInStockCheck: true,
+      stockIndexBuilt: false,
+      skuStockList: [],
+      inStockImeis: [],
+      isRefreshing: false,
+      pendingReturnTo: "",
+      pinResetFormVisible: false
+    };
+
+    const MODULE_TREE_PREFIXES = {
+      app_overview:    ["ov_"],
+      app_inventory:   ["inv_"],
+      app_po:          ["po_"],
+      app_pos:         ["pos_"],
+      app_sys_control: ["sys_"]
+    };
+
+    function getManilaGreeting() {
+      try {
+        const hr = parseInt(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", hour12: false }).format(new Date()), 10);
+        if (hr < 12) return "Good morning";
+        if (hr < 18) return "Good afternoon";
+        return "Good evening";
+      } catch (_) { return "Welcome"; }
+    }
+
+    function updateManilaClock() {
+      try {
+        const nowStr = new Intl.DateTimeFormat("en-PH", {
+          timeZone: "Asia/Manila", weekday: "short", month: "short", day: "numeric", year: "numeric",
+          hour: "2-digit", minute: "2-digit", hour12: true
+        }).format(new Date());
+        if ($("manilaClockSub")) $("manilaClockSub").textContent = `${nowStr} (Manila) • Multi-Branch Live Operations`;
+      } catch (_) {}
+    }
+
+    function formatManilaDate(iso) {
+      if (!iso) return "—";
+      try {
+        return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+      } catch (_) { return String(iso).slice(0, 10); }
+    }
+
+    function formatManilaTime(iso) {
+      if (!iso) return "—";
+      try {
+        return new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hour12: true }).format(new Date(iso));
+      } catch (_) { return String(iso).slice(11, 16); }
+    }
+
+    function formatDurationMins(mins) {
+      const m = Math.max(0, Math.round(Number(mins) || 0));
+      if (m < 1) return "< 1m";
+      if (m < 60) return `${m}m`;
+      const h = Math.floor(m / 60), rem = m % 60;
+      return rem > 0 ? `${h}h ${rem}m` : `${h}h`;
+    }
+
+    // =========================================================================
+    // MASTER STAFF PIN AUTH + FAST SESSION CACHE
+    // =========================================================================
+    async function uploadBulletinAttachmentToStorage(file) {
+      if (!file) return null;
+      const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+      const isImg = file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg)$/i.test(file.name);
+      if (!isPdf && !isImg) throw new Error("Only PDF or Image files (PNG, JPG, WEBP, GIF, SVG) are allowed.");
+      if (file.size > 10 * 1024 * 1024) throw new Error("Attachment exceeds 10 MB limit.");
+
+      const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const objectPath = `bulletins/${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${safeFileName}`;
+      const uploadUrl = `${SUPABASE_URL}/storage/v1/object/portal-attachments/${objectPath}`;
+
+      const headers = {
+        "apikey": SUPABASE_KEY,
+        "Content-Type": file.type || (isPdf ? "application/pdf" : "image/png"),
+        "x-upsert": "true"
+      };
+      if (SUPABASE_KEY.startsWith("eyJ")) headers["Authorization"] = "Bearer " + SUPABASE_KEY;
+
+      const res = await fetch(uploadUrl, { method: "POST", headers, body: file });
+      if (!res.ok) {
+        const errTxt = await res.text();
+        throw new Error(`Storage upload failed (${res.status}): Run Query 08 first. ${errTxt.slice(0, 120)}`);
+      }
+
+      const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/portal-attachments/${objectPath}`;
+      return { url: publicUrl, name: file.name, type: isPdf ? "PDF" : "IMAGE" };
+    }
+
+    function showPinError(msg) {
+      const el = $("pinGateError");
+      if (!el) return;
+      if (!msg) { el.classList.add("hidden"); el.textContent = ""; return; }
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    // ---- PIN RESET REQUEST ----
+    function populateResetBranchDropdown() {
+      const sel = $("inResetBranch");
+      if (!sel) return;
+      const names = state.branches.map(b => typeof b === "string" ? b : b.name);
+      sel.innerHTML = `<option value="ALL">All Branches</option>` +
+        names.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
+    }
+
+    async function submitPinResetRequest() {
+      const name = $("inResetName").value.trim();
+      const branch = $("inResetBranch").value || "ALL";
+      if (!name) { toast("Please enter your full name."); $("inResetName").focus(); return; }
+
+      const btn = $("btnSubmitResetRequest");
+      btn.disabled = true;
+      btn.textContent = "Submitting...";
+
+      try {
+        // Create a PIN reset request notification for admins
+        await sbFetch("pos_announcements", {
+          method: "POST",
+          headers: { "Prefer": "return=minimal" },
+          body: [{
+            title: "PIN Reset Request",
+            message: `User "${name}" (Branch: ${branch}) has requested a PIN reset. Please assign a temporary PIN in System Control → pos_users and communicate it to the user.`,
+            priority: "URGENT",
+            target_branch: branch,
+            posted_by: "SYSTEM (PIN Reset)",
+            is_active: true
+          }]
+        });
+
+        $("pinResetStatus")?.classList.remove("hidden");
+        btn.disabled = true;
+        btn.textContent = "Submitted!";
+        toast("PIN reset request submitted. Admin will contact you.");
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "Submit Request";
+        toast("Reset request failed: " + (err.message || "SQL Error"));
+      }
+    }
+
+    // PIN auth & session helpers are provided by jct-shared.js
+
+    async function applySignedInUser(user, remember, isFallback = false, silentRestore = false) {
+      user.allowed_modules = parseAllowedModules(user.allowed_modules);
+      state.activeUser = user;
+      const locked = getLockedUserBranch(state.activeUser);
+
+      $("userLabel").textContent = locked ? `${user.name} • ${locked}` : `${user.name} • ${user.role}`;
+      $("btnSignOut").classList.remove("hidden");
+      $("pinGateModal").classList.add("hidden");
+      showPinError("");
+
+      $("heroGreeting").textContent = `${getManilaGreeting()}, ${user.name}!`;
+      $("scopePillText").textContent = locked
+        ? `🔒 Active Store: ${locked} (${user.role})`
+        : `🌐 Full Multi-Branch Access (${user.role})`;
+
+      const sessionPayload = JSON.stringify({
+        id: user.id,
+        name: user.name,
+        role: user.role,
+        branch: user.branch,
+        allowed_modules: user.allowed_modules,
+        pin: user.pin,
+        verifiedAt: Date.now()
+      });
+      try {
+        if (remember) {
+          localStorage.setItem(SESSION_STORAGE_KEY, sessionPayload);
+          sessionStorage.removeItem(SESSION_STORAGE_KEY);
+        } else {
+          sessionStorage.setItem(SESSION_STORAGE_KEY, sessionPayload);
+          localStorage.removeItem(SESSION_STORAGE_KEY);
+        }
+      } catch (_) {}
+
+      if (state.pendingReturnTo && /^[a-z0-9_\-]+\.html$/i.test(state.pendingReturnTo)) {
+        const dest = "./" + state.pendingReturnTo;
+        state.pendingReturnTo = "";
+        window.location.href = dest;
+        return;
+      }
+
+      $("btnOpenMonitor").classList.toggle("hidden", !isAdminOrBoss(state.activeUser));
+      $("branchCheckinSection").classList.toggle("hidden", !isAdminOrBoss(state.activeUser));
+      $("btnOpenPostNotice").classList.toggle("hidden", !isAdminOrBoss(state.activeUser));
+      $("btnManageLinks").classList.toggle("hidden", !isAdminOnly(state.activeUser));
+
+      renderAppLaunchers();
+      renderAnnouncements();
+      renderHeroPulseKpis();
+      renderNotificationCenter();
+
+      if (!isFallback && !state.accessSessionId) {
+        startAccessSession();
+      }
+
+      if (isAdminOrBoss(state.activeUser)) {
+        startAdminMonitorPolling();
+        loadMonitorAndCheckinBoard(true);
+      } else if (state.monitorPollTimer) {
+        clearInterval(state.monitorPollTimer);
+        state.monitorPollTimer = null;
+      }
+
+      if (!silentRestore) toast(`Welcome, ${user.name}!`);
+    }
+
+    async function handlePinSubmit() {
+      const pin = $("inStaffPin").value.trim();
+      const btn = $("btnPinSubmit");
+      btn.disabled = true;
+      btn.textContent = "Verifying PIN...";
+      showPinError("");
+      try {
+        const res = await verifyPin(pin);
+        if (!res || !res.ok) {
+          showPinError(res?.error || "Invalid or inactive PIN.");
+          $("inStaffPin").select();
+          return;
+        }
+        await applySignedInUser(res.user, $("chkRememberPin").checked, res.source === "FALLBACK", false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Sign In & Open Portal";
+      }
+    }
+
+    async function tryAutoRestoreSession() {
+      let saved = null;
+      let fromLocal = true;
+      try {
+        const rawLocal = localStorage.getItem(SESSION_STORAGE_KEY);
+        const rawSess = sessionStorage.getItem(SESSION_STORAGE_KEY);
+        if (rawLocal) {
+          saved = JSON.parse(rawLocal);
+          fromLocal = true;
+        } else if (rawSess) {
+          saved = JSON.parse(rawSess);
+          fromLocal = false;
+        }
+      } catch (_) {}
+
+      if (saved && saved.pin) {
+        // Instant Stale-While-Revalidate PIN restore (0ms UI unlock)
+        const cachedUser = readCachedPinUser(saved.pin) || (saved.name ? {
+          id: saved.id || null,
+          name: String(saved.name).toUpperCase(),
+          role: String(saved.role || "STAFF").toUpperCase(),
+          branch: String(saved.branch || "ALL").toUpperCase(),
+          allowed_modules: parseAllowedModules(saved.allowed_modules),
+          pin: saved.pin
+        } : null);
+
+        if (cachedUser) {
+          await applySignedInUser(cachedUser, fromLocal, false, true);
+          // Silently re-verify in background so permission/PIN changes apply automatically
+          verifyPin(saved.pin).then(res => {
+            if (res && res.ok) {
+              applySignedInUser(res.user, fromLocal, res.source === "FALLBACK", true);
+            } else if (res && res.ok === false) {
+              handleSignOut();
+            }
+          }).catch(() => {});
+          return;
+        }
+
+        const res = await verifyPin(saved.pin);
+        if (res && res.ok) {
+          await applySignedInUser(res.user, fromLocal, res.source === "FALLBACK", true);
+          return;
+        }
+        try {
+          localStorage.removeItem(SESSION_STORAGE_KEY);
+          sessionStorage.removeItem(SESSION_STORAGE_KEY);
+        } catch (_) {}
+      }
+
+      $("pinGateModal").classList.remove("hidden");
+      setTimeout(() => $("inStaffPin")?.focus(), 100);
+    }
+
+    async function startAccessSession() {
+      if (!state.activeUser) return;
+      const nowIso = new Date().toISOString();
+      state.accessSessionId = `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      state.accessTimeInMs = Date.now();
+      try {
+        await sbFetch("site_access_logs", {
+          method: "POST",
+          headers: { "Prefer": "return=minimal" },
+          body: [{
+            id: state.accessSessionId,
+            user_id: state.activeUser.id || null,
+            viewer_name: state.activeUser.name,
+            role: state.activeUser.role,
+            branch: state.activeUser.branch || "ALL",
+            page_name: CURRENT_PAGE_NAME,
+            device_type: detectDeviceType(),
+            time_in: nowIso,
+            last_seen: nowIso,
+            status: "ONLINE",
+            duration_mins: 0
+          }]
+        });
+      } catch (_) {}
+
+      if (state.heartbeatTimer) clearInterval(state.heartbeatTimer);
+      state.heartbeatTimer = setInterval(() => {
+        if (document.visibilityState === "visible") sendHeartbeat();
+      }, 45000);
+    }
+
+    function sendHeartbeat() {
+      if (!state.accessSessionId) return;
+      const nowIso = new Date().toISOString();
+      const mins = round2((Date.now() - state.accessTimeInMs) / 60000);
+      sbFetch(`site_access_logs?id=eq.${encodeURIComponent(state.accessSessionId)}`, {
+        method: "PATCH",
+        headers: { "Prefer": "return=minimal" },
+        body: { last_seen: nowIso, duration_mins: mins, status: "ONLINE" }
+      }).catch(() => {});
+    }
+
+    function stampTimeOut(useKeepalive = true) {
+      if (!state.accessSessionId) return;
+      const nowIso = new Date().toISOString();
+      const mins = round2((Date.now() - state.accessTimeInMs) / 60000);
+      const headers = { "apikey": SUPABASE_KEY, "Content-Type": "application/json", "Prefer": "return=minimal" };
+      if (SUPABASE_KEY.startsWith("eyJ")) headers["Authorization"] = "Bearer " + SUPABASE_KEY;
+      try {
+        fetch(`${SUPABASE_URL}/rest/v1/site_access_logs?id=eq.${encodeURIComponent(state.accessSessionId)}`, {
+          method: "PATCH",
+          keepalive: useKeepalive,
+          headers,
+          body: JSON.stringify({ last_seen: nowIso, time_out: nowIso, duration_mins: mins, status: "OFFLINE" })
+        }).catch(() => {});
+      } catch (_) {}
+    }
+
+    function handleSignOut() {
+      stampTimeOut(false);
+      if (state.heartbeatTimer) { clearInterval(state.heartbeatTimer); state.heartbeatTimer = null; }
+      if (state.monitorPollTimer) { clearInterval(state.monitorPollTimer); state.monitorPollTimer = null; }
+      state.accessSessionId = "";
+      state.activeUser = null;
+      try {
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+        sessionStorage.removeItem(SESSION_STORAGE_KEY);
+        sessionStorage.removeItem(CACHE_PIN_VERIFY_KEY);
+      } catch (_) {}
+
+      $("btnOpenMonitor").classList.add("hidden");
+      $("branchCheckinSection").classList.add("hidden");
+      $("btnOpenPostNotice").classList.add("hidden");
+      $("btnManageLinks").classList.add("hidden");
+      $("btnSignOut").classList.add("hidden");
+      $("userLabel").textContent = "Sign In...";
+      $("inStaffPin").value = "";
+      showPinError("");
+      $("monitorModal").classList.add("hidden");
+      $("pinGateModal").classList.remove("hidden");
+      setTimeout(() => $("inStaffPin")?.focus(), 100);
+      toast("Signed out & Time-Out stamped.");
+    }
+
+    // =========================================================================
+    // FAST STALE-WHILE-REVALIDATE CACHE & DATA FETCHERS
+    // =========================================================================
+    function hydrateFromSessionCache() {
+      try {
+        const snapRaw = sessionStorage.getItem(CACHE_HOME_SNAP_KEY);
+        if (snapRaw) {
+          const snap = JSON.parse(snapRaw);
+          if (Array.isArray(snap.branches) && snap.branches.length) state.branches = snap.branches;
+          if (Array.isArray(snap.salesRows)) state.salesRows = snap.salesRows;
+          if (Array.isArray(snap.allTransfers)) {
+            state.allTransfers = snap.allTransfers;
+            state.transfersRows = snap.allTransfers.filter(t => String(t.status || "").toUpperCase() === "COMPLETED");
+          }
+          if (Array.isArray(snap.defectiveRows)) state.defectiveRows = snap.defectiveRows;
+          if (Array.isArray(snap.announcements) && snap.announcements.length) {
+            state.hasNoticesTable = true;
+            state.announcements = snap.announcements;
+          }
+          if (Array.isArray(snap.portalLinks) && snap.portalLinks.length) {
+            state.portalLinks = snap.portalLinks;
+          }
+        }
+
+        const logRaw = sessionStorage.getItem(CACHE_LOGISTICS_KEY);
+        if (logRaw) {
+          const logCache = JSON.parse(logRaw);
+          if (Array.isArray(logCache.poRows) || Array.isArray(logCache.delivRows)) {
+            state.poRows = logCache.poRows || [];
+            state.delivRows = logCache.delivRows || [];
+            rebuildStockIndex();
+            $("stockSyncText").textContent = `${fmtInt(state.inStockImeis.length)} Serials • ${fmtInt(state.skuStockList.length)} SKUs`;
+          }
+        }
+
+        renderHeroPulseKpis();
+        renderAnnouncements();
+        renderAppLaunchers();
+        renderSopLinks();
+        renderNotificationCenter();
+      } catch (_) {}
+    }
+
+    function persistHomeSessionCache() {
+      try {
+        sessionStorage.setItem(CACHE_HOME_SNAP_KEY, JSON.stringify({
+          ts: Date.now(),
+          branches: state.branches,
+          salesRows: state.salesRows,
+          allTransfers: state.allTransfers,
+          defectiveRows: state.defectiveRows,
+          announcements: state.announcements,
+          portalLinks: state.portalLinks
+        }));
+      } catch (_) {}
+    }
+
+    async function loadBranches() {
+      try {
+        const { data } = await sbFetch("pos_branches?select=name,short_label,sort_order&is_active=eq.true&order=sort_order.asc,name.asc");
+        if (Array.isArray(data) && data.length) {
+          state.branches = data.map(b => ({
+            name: String(b.name || "").trim().toUpperCase(),
+            shortLabel: String(b.short_label || b.name || "").trim().toUpperCase()
+          })).filter(b => b.name);
+        }
+      } catch (_) {}
+    }
+
+    async function loadSalesAndInventoryAdjustments() {
+      try {
+        const rows = await sbFetchAllPages("dsr_2026?select=sale_date,month,branch,brand,model,grouped_model,qty,tender_amount,imei,imei_key,si,fl,track_mode,doc_type,status&status=neq.VOIDED&order=sale_date.asc,created_at_ms.asc", 50);
+        state.salesRows = rows.map(r => {
+          const qty = r.qty !== null && r.qty !== undefined && r.qty !== "" ? Number(r.qty) : 1;
+          const track = String(r.track_mode || "").toUpperCase();
+          const docType = String(r.doc_type || "SALES INVOICE").toUpperCase();
+          const status = String(r.status || "ACTIVE").toUpperCase();
+          const isSplit = track === "SPLIT_PAYMENT" || qty === 0;
+          const brand = String(r.brand || "").toUpperCase();
+          const model = String(r.model || "").toUpperCase();
+          const imeiKey = r.imei_key || normalizeImeiKey(r.imei);
+          const isReturn = docType === "SALES RETURN" || qty < 0;
+          return {
+            date: String(r.sale_date || "").trim(),
+            month: String(r.month || "").trim(),
+            branch: String(r.branch || "").trim().toUpperCase(),
+            brand,
+            model,
+            groupedModel: String(r.grouped_model || model).trim().toUpperCase(),
+            qty: Number.isFinite(qty) ? qty : 0,
+            net: Number(r.tender_amount) || 0,
+            si: String(r.si || "").trim().toUpperCase(),
+            fl: String(r.fl || "UNASSIGNED").trim().toUpperCase(),
+            docType,
+            status,
+            imeiKey,
+            isReturn,
+            isSerialized: Boolean(!isSplit && imeiKey && Math.abs(qty) === 1),
+            isPhysical: Boolean(!isSplit && docType !== "COLLECTION / AR" && status !== "CONVERTED" && qty !== 0 && !CARE_PLUS_RE.test(brand + " " + model))
+          };
+        });
+      } catch (_) {}
+
+      try {
+        state.allTransfers = await sbFetchAllPages("stock_transfers?select=*&order=transfer_date.asc,created_at_ms.asc", 20);
+        state.transfersRows = state.allTransfers.filter(t => String(t.status || "").toUpperCase() === "COMPLETED");
+      } catch (_) {
+        state.allTransfers = [];
+        state.transfersRows = [];
+      }
+
+      try {
+        state.defectiveRows = await sbFetchAllPages("defective_units?select=*&status=neq.RESOLVED&order=reported_date.desc", 10);
+      } catch (_) {
+        state.defectiveRows = [];
+      }
+
+      renderNotificationCenter();
+    }
+
+    async function loadAnnouncements() {
+      try {
+        const { data } = await sbFetch("pos_announcements?select=*&is_active=eq.true&order=created_at.desc&limit=12");
+        if (Array.isArray(data)) {
+          state.hasNoticesTable = true;
+          state.announcements = data;
+          return;
+        }
+      } catch (_) {
+        state.hasNoticesTable = false;
+      }
+      if (!state.announcements.length) {
+        state.announcements = [{
+          id: 0,
+          title: "JCT Inventory & Sales Control — 5-Module Portal Ready",
+          message: "All 5 core modules are live: Overview, Inventory, Purchase Order, POS (Reservation-first workflow), and System Control.",
+          priority: "INFO",
+          target_branch: "ALL",
+          posted_by: "SYSTEM",
+          attachment_url: "",
+          attachment_name: "",
+          attachment_type: "",
+          created_at: new Date().toISOString()
+        }];
+      }
+    }
+
+    async function loadPortalLinks() {
+      let savedMap = {};
+      try { const raw = localStorage.getItem(LOCAL_LINKS_FALLBACK_KEY); if (raw) savedMap = JSON.parse(raw) || {}; } catch (_) {}
+
+      let dbRows = [];
+      try {
+        const { data } = await sbFetch("pos_portal_links?select=*&is_active=eq.true&order=sort_order.asc,id.asc");
+        if (Array.isArray(data)) {
+          state.hasLinksTable = true;
+          dbRows = data;
+        }
+      } catch (_) {
+        state.hasLinksTable = false;
+      }
+
+      const dbAppMap = new Map(dbRows.filter(r => r.category === "APP").map(r => [r.slug, r]));
+      const fiveModules = DEFAULT_FIVE_MODULES.map(def => {
+        const fromDb = dbAppMap.get(def.slug);
+        if (fromDb) {
+          const dbUrl = String(fromDb.url || "").trim();
+          return { ...fromDb, url: dbUrl || BUILTIN_MODULE_URLS[def.slug] || def.url };
+        }
+        return { ...def, url: savedMap[def.slug] || def.url };
+      });
+
+      const sopRows = dbRows.filter(r => r.category === "SOP");
+      const sops = sopRows.length
+        ? sopRows
+        : DEFAULT_SOP_LINKS.map(s => ({ ...s, url: savedMap[s.slug] !== undefined ? savedMap[s.slug] : s.url }));
+
+      state.portalLinks = [...fiveModules, ...sops];
+    }
+
+    async function loadStandaloneLogistics(forceSheetRefresh = false) {
+      if (!state.stockIndexBuilt) $("stockSyncText").textContent = "Syncing PO & DR Stock...";
+      let sheetPo = [], sheetDeliv = [], itemMasterRows = [];
+      try {
+        const apiUrl = forceSheetRefresh ? `${LOGISTICS_API_URL}?refresh=1` : LOGISTICS_API_URL;
+        const res = await fetch(apiUrl, { method: "GET", redirect: "follow" });
+        if (res.ok) {
+          const json = await res.json();
+          sheetPo = Array.isArray(json?.poRows) ? json.poRows : [];
+          sheetDeliv = Array.isArray(json?.delivRows) ? json.delivRows : [];
+          itemMasterRows = Array.isArray(json?.itemMasterRows) ? json.itemMasterRows : [];
+        }
+      } catch (_) {}
+
+      let sbPo = [], sbDr = [];
+      try {
+        const [poData, drData] = await Promise.all([
+          sbFetchAllPages("purchase_orders?select=*&order=po_date.desc", 10).catch(() => []),
+          sbFetchAllPages("deliveries_received?select=*&order=delivery_date.desc", 10).catch(() => [])
+        ]);
+        sbPo = poData.map(p => [
+          p.po_date, p.month, p.branch, p.po_no, p.model_code, "", p.model || p.model_code, p.color || "",
+          p.category || "", p.line_type || "", p.srp || 0, p.qty || 0, p.unit_cost || 0, p.total_amt || 0,
+          p.served_qty || 0, p.bal_qty || 0
+        ]);
+        sbDr = drData.map(d => [
+          d.delivery_date, d.month, d.source_tab || "SAMSUNG", d.supplier || "SAMSUNG", d.branch,
+          d.dr_no, d.po_no || "", d.qty || 1, d.model || d.exact_item_code, d.variant || "", d.color || "",
+          d.imei || "", d.item_type || "SERIALIZED", d.is_foc ? 1 : 0, d.unit_cost || 0, d.line_cost || 0,
+          d.line_srp || 0, d.remarks || "", d.exact_item_code, d.grouped_model_color || d.model || d.exact_item_code
+        ]);
+      } catch (_) {}
+
+      state.poRows = [...sbPo, ...sheetPo];
+      state.delivRows = [...sbDr, ...sheetDeliv];
+
+      try {
+        sessionStorage.setItem(CACHE_LOGISTICS_KEY, JSON.stringify({
+          ts: Date.now(),
+          poRows: state.poRows,
+          delivRows: state.delivRows,
+          itemMasterRows
+        }));
+      } catch (_) {}
+
+      rebuildStockIndex();
+      $("stockSyncText").textContent = `${fmtInt(state.inStockImeis.length)} Serials • ${fmtInt(state.skuStockList.length)} SKUs Ready`;
+    }
+
+    function rebuildStockIndex() {
+      const branchNames = state.branches.map(b => b.name);
+      const deductSales = state.deductSalesInStockCheck;
+      const imeiToDr = {};
+      const soldImeis = new Set();
+      const defectiveImeis = new Set();
+
+      if (deductSales) {
+        state.salesRows.forEach(s => {
+          if (!s.isSerialized || !s.imeiKey) return;
+          if (s.isReturn) soldImeis.delete(s.imeiKey);
+          else soldImeis.add(s.imeiKey);
+        });
+      }
+      state.defectiveRows.forEach(d => {
+        const k = d.imei_key || normalizeImeiKey(d.imei);
+        if (k) defectiveImeis.add(k);
+      });
+
+      const imeiCurrentBranch = {};
+      const inTransitImeis = new Set();
+      state.allTransfers.forEach(t => {
+        const k = t.imei_key || normalizeImeiKey(t.imei);
+        const st = String(t.status || "").toUpperCase();
+        if (!k) return;
+        if (st === "COMPLETED" && t.to_branch) {
+          imeiCurrentBranch[k] = String(t.to_branch).trim().toUpperCase();
+          inTransitImeis.delete(k);
+        } else if (st === "IN_TRANSIT") {
+          inTransitImeis.add(k);
+        }
+      });
+
+      const skuMap = {};
+      const ensureSku = (code, grouped, supplier) => {
+        if (!skuMap[code]) {
+          skuMap[code] = {
+            code, grouped: grouped || code, supplier: supplier || "SAMSUNG",
+            deliv: 0, sold: 0, poBal: 0,
+            byBranch: Object.fromEntries(branchNames.map(b => [b, { deliv: 0, sold: 0, poBal: 0 }]))
+          };
+        }
+        return skuMap[code];
+      };
+
+      state.poRows.forEach(r => {
+        if (!Array.isArray(r) || !r[0]) return;
+        const br = String(r[2] || "").trim().toUpperCase();
+        const code = String(r[4] || r[6] || "").trim().toUpperCase();
+        const grouped = String(r[6] || code).trim().toUpperCase();
+        const bal = Number(r[15]) || 0;
+        if (!code || bal <= 0) return;
+        const s = ensureSku(code, grouped, "SAMSUNG");
+        s.poBal += bal;
+        if (!s.byBranch[br]) s.byBranch[br] = { deliv: 0, sold: 0, poBal: 0 };
+        s.byBranch[br].poBal += bal;
+      });
+
+      const seenDrImeis = new Set();
+      const inStockImeis = [];
+      let nearSixMo = 0;
+      let overSixMo = 0;
+      const lockedBranch = getLockedUserBranch(state.activeUser);
+
+      state.delivRows.forEach(r => {
+        if (!Array.isArray(r) || !r[0]) return;
+        const isFoc = Boolean(Number(r[13]) === 1);
+        if (isFoc) return;
+
+        const origBr = String(r[4] || "").trim().toUpperCase();
+        const qty = Number(r[7]) || 0;
+        const imei = String(r[11] || "").trim().toUpperCase();
+        const imeiKey = normalizeImeiKey(imei);
+        const itemType = String(r[12] || (qty <= 1 ? "SERIALIZED" : "NON-SERIALIZED")).toUpperCase();
+        const code = String(r[18] || r[8] || "").trim().toUpperCase();
+        const grouped = String(r[19] || r[8] || code).trim().toUpperCase();
+        const supplier = String(r[3] || r[2] || "SAMSUNG").trim().toUpperCase();
+        const drDate = String(r[0] || "");
+        const br = (imeiKey && imeiCurrentBranch[imeiKey]) ? imeiCurrentBranch[imeiKey] : origBr;
+
+        if (imeiKey && itemType === "SERIALIZED") {
+          if (seenDrImeis.has(imeiKey)) return;
+          seenDrImeis.add(imeiKey);
+          imeiToDr[imeiKey] = { code, grouped, supplier };
+          if (!soldImeis.has(imeiKey) && !defectiveImeis.has(imeiKey) && !inTransitImeis.has(imeiKey)) {
+            const ageDays = computeDaysAgo(drDate);
+            inStockImeis.push({ branch: br, imei, imeiKey, code, grouped, supplier, drDate, drNo: String(r[5] || ""), ageDays });
+            if (!lockedBranch || br === lockedBranch) {
+              if (ageDays >= 180) overSixMo++;
+              else if (ageDays >= 150) nearSixMo++;
+            }
+          }
+        }
+
+        if (!code) return;
+        const s = ensureSku(code, grouped, supplier);
+        s.deliv += qty;
+        if (!s.byBranch[origBr]) s.byBranch[origBr] = { deliv: 0, sold: 0, poBal: 0 };
+        s.byBranch[origBr].deliv += qty;
+      });
+
+      state.allTransfers.forEach(t => {
+        const st = String(t.status || "").toUpperCase();
+        if (st !== "COMPLETED" && st !== "IN_TRANSIT") return;
+        const k = t.imei_key || normalizeImeiKey(t.imei);
+        const code = (k && imeiToDr[k]) ? imeiToDr[k].code : String(t.exact_item_code || "").trim().toUpperCase();
+        const fromB = String(t.from_branch || "").trim().toUpperCase();
+        const toB = String(t.to_branch || "").trim().toUpperCase();
+        const qty = Number(t.qty) || 1;
+        if (!code || !fromB || !toB || qty <= 0) return;
+        const s = ensureSku(code, t.grouped_model || code, "TRANSFER");
+        if (!s.byBranch[fromB]) s.byBranch[fromB] = { deliv: 0, sold: 0, poBal: 0 };
+        if (!s.byBranch[toB]) s.byBranch[toB] = { deliv: 0, sold: 0, poBal: 0 };
+        s.byBranch[fromB].deliv -= qty;
+        if (st === "COMPLETED") s.byBranch[toB].deliv += qty;
+      });
+
+      if (deductSales) {
+        state.salesRows.forEach(s => {
+          if (!s.isPhysical) return;
+          let code = s.model, grouped = s.groupedModel || s.model, supplier = s.brand;
+          if (s.imeiKey && imeiToDr[s.imeiKey]) {
+            code = imeiToDr[s.imeiKey].code;
+            grouped = imeiToDr[s.imeiKey].grouped;
+            supplier = imeiToDr[s.imeiKey].supplier;
+          }
+          if (!code) return;
+          const entry = ensureSku(code, grouped, supplier);
+          entry.sold += s.qty;
+          if (!entry.byBranch[s.branch]) entry.byBranch[s.branch] = { deliv: 0, sold: 0, poBal: 0 };
+          entry.byBranch[s.branch].sold += s.qty;
+        });
+      }
+
+      state.defectiveRows.forEach(d => {
+        const k = d.imei_key || normalizeImeiKey(d.imei);
+        const code = (k && imeiToDr[k]) ? imeiToDr[k].code : String(d.exact_item_code || "").trim().toUpperCase();
+        const br = String(d.branch || "").trim().toUpperCase();
+        const qty = Number(d.qty) || 1;
+        if (!code || !br) return;
+        const entry = ensureSku(code, d.grouped_model || code, "DEFECTIVE");
+        entry.sold += qty;
+        if (!entry.byBranch[br]) entry.byBranch[br] = { deliv: 0, sold: 0, poBal: 0 };
+        entry.byBranch[br].sold += qty;
+      });
+
+      state.nearSixMonthCount = nearSixMo;
+      state.overSixMonthCount = overSixMo;
+      const fifoPill = $("fifoAlertPill");
+      if (fifoPill) {
+        const totalAgingAlert = nearSixMo + overSixMo;
+        if (totalAgingAlert > 0) {
+          $("fifoAlertText").textContent = `${fmtInt(totalAgingAlert)} FIFO Priority (${fmtInt(nearSixMo)} Near 6-Mo • ${fmtInt(overSixMo)} >6-Mo)`;
+          fifoPill.classList.remove("hidden");
+        } else {
+          fifoPill.classList.add("hidden");
+        }
+      }
+
+      state.skuStockList = Object.values(skuMap).map(s => {
+        const branchSoh = {};
+        let totalSellable = 0;
+        branchNames.forEach(b => {
+          const c = s.byBranch[b] || { deliv: 0, sold: 0, poBal: 0 };
+          const bSoh = c.deliv - c.sold;
+          branchSoh[b] = bSoh;
+          totalSellable += bSoh;
+        });
+        return { ...s, soh: totalSellable, branchSoh, blob: `${s.code} ${s.grouped} ${s.supplier}`.toLowerCase() };
+      }).sort((a, b) => b.soh - a.soh);
+
+      state.inStockImeis = inStockImeis;
+      state.stockIndexBuilt = true;
+      renderHeroPulseKpis();
+      renderAppLaunchers();
+      renderQuickStockResults();
+    }
+
+    async function refreshEverything(forceRefresh = false) {
+      if (state.isRefreshing) return;
+      state.isRefreshing = true;
+      $("refreshSpinIcon")?.classList.add("spin");
+      if ($("liveSyncLabel")) $("liveSyncLabel").textContent = "Syncing...";
+      try {
+        await Promise.all([
+          loadBranches(),
+          loadSalesAndInventoryAdjustments(),
+          loadAnnouncements(),
+          loadPortalLinks(),
+          loadStandaloneLogistics(forceRefresh)
+        ]);
+        if (isAdminOrBoss(state.activeUser)) await loadMonitorAndCheckinBoard(true);
+
+        persistHomeSessionCache();
+        renderHeroPulseKpis();
+        renderAnnouncements();
+        renderAppLaunchers();
+        renderSopLinks();
+        renderQuickStockResults();
+        renderNotificationCenter();
+
+        const hhmm = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        if ($("liveSyncLabel")) $("liveSyncLabel").textContent = `Live • ${hhmm}`;
+        if (forceRefresh) toast("Command Center synced live!");
+      } catch (err) {
+        if ($("liveSyncLabel")) $("liveSyncLabel").textContent = "Sync Warning";
+        if (forceRefresh) toast("Refresh error: " + (err?.message || "Network error"));
+      } finally {
+        state.isRefreshing = false;
+        $("refreshSpinIcon")?.classList.remove("spin");
+      }
+    }
+
+    // =========================================================================
+    // PERMANENT NOTIFICATION CENTER & POP-UP TRANSFER INSPECTION MODAL
+    // (Fix #2: Broadcasts PENDING_APPROVAL to ALL authorized approvers)
+    // =========================================================================
+    function buildUserNotifications() {
+      if (!state.activeUser) return [];
+      const myName = String(state.activeUser.name || "").trim().toUpperCase();
+      const locked = getLockedUserBranch(state.activeUser);
+      const isAdmin = isAdminOnly(state.activeUser);
+      const canApprove = hasTreePermission(state.activeUser,"inv_approve_transfer");
+      const canReceive = hasTreePermission(state.activeUser,"inv_receive_transfer");
+      const list = [];
+
+      [...state.allTransfers].reverse().forEach(t => {
+        const st = String(t.status || "").toUpperCase();
+        const ref = String(t.txn_ref || t.id || "").toUpperCase();
+        const fromB = String(t.from_branch || "").toUpperCase();
+        const toB = String(t.to_branch || "").toUpperCase();
+        const reqBy = String(t.requested_by || t.created_by || "STAFF").toUpperCase();
+        const code = String(t.exact_item_code || "").toUpperCase();
+        const qty = Number(t.qty) || 1;
+
+        if (st === "PENDING_APPROVAL") {
+          // Broadcast to ALL users authorized to approve stock transfers (or ADMIN)
+          if (isAdmin || canApprove) {
+            list.push({
+              nid: `tr_appr_${t.id}`,
+              category: "APPROVAL",
+              transferId: t.id,
+              badge: "⏳ APPROVAL NEEDED",
+              badgeCls: "bg-amber-500 text-slate-950",
+              cardCls: "bg-amber-50/90 border-amber-300 hover:border-amber-500",
+              title: `${ref} • ${qty}x ${code} (${fromB} → ${toB})`,
+              sub: `Requested by ${reqBy} on ${t.transfer_date || "—"} • Click to inspect & Approve/Reject`
+            });
+          }
+        } else if (st === "IN_TRANSIT") {
+          const isDestReceiver = canReceive && (!locked || locked === toB);
+          if (isDestReceiver) {
+            list.push({
+              nid: `tr_rcv_${t.id}`,
+              category: "IN_TRANSIT",
+              transferId: t.id,
+              badge: "🚚 IN TRANSIT",
+              badgeCls: "bg-indigo-600 text-white",
+              cardCls: "bg-indigo-50/80 border-indigo-300 hover:border-indigo-500",
+              title: `Incoming to ${toB}: ${qty}x ${code} (from ${fromB})`,
+              sub: `Ref: ${ref} • Approved by ${t.approved_by || "APPROVER"} • Click to Confirm Receipt`
+            });
+          }
+        } else if (st === "REJECTED" && (isAdmin || reqBy === myName || (locked && locked === fromB))) {
+          list.push({
+            nid: `tr_rej_${t.id}`,
+            category: "UPDATES",
+            transferId: t.id,
+            badge: "❌ REJECTED",
+            badgeCls: "bg-rose-600 text-white",
+            cardCls: "bg-rose-50/80 border-rose-200 hover:border-rose-400",
+            title: `${ref} • ${qty}x ${code} (${fromB} → ${toB})`,
+            sub: `Rejected by ${t.approved_by || "APPROVER"}: ${t.reject_reason || "See details"}`
+          });
+        }
+      });
+
+      // PIN Reset Request notifications (from announcements) — Admin/BOSS only
+      if (isAdmin) {
+        state.announcements.forEach(a => {
+          if (String(a.title || "").toUpperCase() === "PIN RESET REQUEST") {
+            const tb = String(a.target_branch || "ALL").toUpperCase();
+            if (!locked || tb === "ALL" || tb === locked) {
+              list.push({
+                nid: `pin_reset_${a.id}`,
+                category: "PIN_RESET",
+                badge: "🔑 PIN RESET",
+                badgeCls: "bg-indigo-600 text-white",
+                cardCls: "bg-indigo-50/80 border-indigo-300 hover:border-indigo-500",
+                title: `PIN Reset: ${esc(a.message || "").split(" ")[0] || "User"}`,
+                sub: `${esc(a.message || "")} • Posted ${formatManilaDate(a.created_at)}`
+              });
+            }
+          }
+        });
+      }
+
+      state.notificationsList = list;
+      return list;
+    }
+
+    function renderNotificationCenter() {
+      const notifs = buildUserNotifications();
+      const apprCount = notifs.filter(n => n.category === "APPROVAL").length;
+      const transitCount = notifs.filter(n => n.category === "IN_TRANSIT").length;
+      const updCount = notifs.filter(n => n.category === "UPDATES").length;
+
+      const headerBadge = $("notifBadgeCount");
+      if (headerBadge) {
+        if (notifs.length > 0) {
+          headerBadge.textContent = String(notifs.length);
+          headerBadge.classList.remove("hidden");
+        } else {
+          headerBadge.classList.add("hidden");
+        }
+      }
+
+      if ($("notifPanelBadge")) {
+        $("notifPanelBadge").textContent = `${notifs.length} active`;
+        $("notifPanelBadge").className = notifs.length > 0
+          ? "px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-600 text-white"
+          : "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600";
+      }
+
+      if ($("nCountAll")) $("nCountAll").textContent = String(notifs.length);
+      if ($("nCountApproval")) $("nCountApproval").textContent = String(apprCount);
+      if ($("nCountTransit")) $("nCountTransit").textContent = String(transitCount);
+      if ($("nCountUpdates")) $("nCountUpdates").textContent = String(updCount);
+      const pinResetCount = notifs.filter(n => n.category === "PIN_RESET").length;
+      if ($("nCountPinReset")) $("nCountPinReset").textContent = String(pinResetCount);
+      const isAdmin = isAdminOnly(state.activeUser);
+      const pinResetTab = $("notifFilterTabs")?.querySelector('.pin-reset-tab');
+      if (pinResetTab) {
+        pinResetTab.classList.toggle("hidden", !isAdmin || pinResetCount === 0);
+      }
+
+      document.querySelectorAll(".notif-tab-btn").forEach(btn => {
+        const on = btn.dataset.nfilter === state.notifTabFilter;
+        btn.className = "notif-tab-btn px-2.5 py-1 rounded-lg cursor-pointer " + (on
+          ? "bg-slate-900 text-white font-extrabold"
+          : "text-slate-600 hover:bg-white font-bold") + (btn.classList.contains("hidden") ? " hidden" : "");
+      });
+
+      const visible = state.notifTabFilter === "ALL"
+        ? notifs
+        : notifs.filter(n => n.category === state.notifTabFilter);
+
+      const grid = $("notifListGrid");
+      if (!grid) return;
+
+      if (!visible.length) {
+        grid.innerHTML = `<div class="col-span-full rounded-xl bg-slate-50 border border-dashed border-slate-300 p-4 text-center text-xs text-slate-400 italic">
+          ✅ All caught up! No pending notifications in this view.
+        </div>`;
+        return;
+      }
+
+      grid.innerHTML = visible.map(n => `
+        <button type="button" data-nid="${esc(n.nid)}" data-category="${esc(n.category)}" class="notif-card text-left rounded-xl border p-3.5 transition shadow-2xs flex flex-col justify-between gap-2 cursor-pointer ${n.cardCls}">
+          <div class="space-y-1">
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase ${n.badgeCls}">${esc(n.badge)}</span>
+              <span class="text-[10px] font-extrabold text-slate-600">${n.category === "PIN_RESET" ? "Reset PIN" : "Inspect &rarr;"}</span>
+            </div>
+            <div class="text-xs font-extrabold text-slate-900 truncate">${esc(n.title)}</div>
+            <div class="text-[11px] text-slate-600 line-clamp-2">${esc(n.sub)}</div>
+          </div>
+        </button>`).join("");
+
+      grid.querySelectorAll(".notif-card").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const cat = btn.dataset.category;
+          if (cat === "PIN_RESET") {
+            toast("PIN Reset request — go to System Control → pos_users to assign a temporary PIN.");
+            return;
+          }
+          if (cat === "STOCK_ALERT") {
+            sessionStorage.setItem("JCT_NAV_TO", "inventory.html");
+            sessionStorage.setItem("JCT_NAV_TAB", "age");
+            window.location.href = "./inventory.html";
+            return;
+          }
+          openTransferInspectModal(btn.dataset.nid);
+        });
+      });
+    }
+
+    function openTransferInspectModal(trId) {
+      const t = state.allTransfers.find(x => String(x.id) === String(trId));
+      if (!t) { toast("Transfer record not found."); return; }
+      state.activeInspectTransferId = t.id;
+
+      const st = String(t.status || "").toUpperCase();
+      const ref = String(t.txn_ref || t.id).toUpperCase();
+      const fromB = String(t.from_branch || "").toUpperCase();
+      const toB = String(t.to_branch || "").toUpperCase();
+      const locked = getLockedUserBranch(state.activeUser);
+      const isAdmin = isAdminOnly(state.activeUser);
+      const canApprove = hasTreePermission(state.activeUser,"inv_approve_transfer");
+      const canReceive = hasTreePermission(state.activeUser,"inv_receive_transfer");
+
+      $("inspTrRefBadge").textContent = ref;
+      $("inspRoute").textContent = `${fromB} → ${toB}`;
+      $("inspDate").textContent = t.transfer_date || "—";
+      $("inspRequester").textContent = t.requested_by || t.created_by || "STAFF";
+      $("inspApprover").textContent = t.approver_name || "All Authorized Approvers";
+      $("inspQty").textContent = `${fmtInt(t.qty || 1)} unit(s)`;
+      $("inspCode").textContent = String(t.exact_item_code || "").toUpperCase();
+      $("inspGrouped").textContent = String(t.grouped_model || t.exact_item_code || "").toUpperCase();
+      $("inspImei").textContent = t.imei ? `IMEI / Serial: ${String(t.imei).toUpperCase()}` : "Track Type: Non-Serialized Bulk";
+
+      if (t.notes) {
+        $("inspNotes").textContent = t.notes;
+        $("inspNotesBox").classList.remove("hidden");
+      } else {
+        $("inspNotesBox").classList.add("hidden");
+      }
+
+      const statusBadgeMap = {
+        PENDING_APPROVAL: `<span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">⏳ PENDING APPROVAL</span>`,
+        IN_TRANSIT:       `<span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-indigo-600 text-white">🚚 IN TRANSIT</span>`,
+        COMPLETED:        `<span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">✅ RECEIVED / AVAILABLE</span>`,
+        REJECTED:         `<span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200">❌ REJECTED</span>`
+      };
+      $("inspStatusBadge").innerHTML = statusBadgeMap[st] || statusBadgeMap.PENDING_APPROVAL;
+
+      const canApproveHere = isAdmin || canApprove;
+      const canConfirmReceiptHere = canReceive && (!locked || locked === toB);
+
+      const rejectBox = $("inspRejectReasonBox");
+      const footer = $("inspActionFooter");
+      $("inInspRejectReason").value = "";
+
+      if (st === "PENDING_APPROVAL" && canApproveHere) {
+        rejectBox.classList.remove("hidden");
+        footer.innerHTML = `
+          <button id="btnInspCancel" type="button" class="px-3.5 py-2 rounded-xl bg-slate-200 text-xs font-semibold cursor-pointer">Close</button>
+          <button id="btnInspReject" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold cursor-pointer">❌ Reject</button>
+          <button id="btnInspApprove" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold cursor-pointer">✅ Approve (Mark In Transit)</button>
+        `;
+        $("btnInspCancel").addEventListener("click", () => $("transferInspectModal").classList.add("hidden"));
+        $("btnInspReject").addEventListener("click", () => rejectTransferFromHome(t.id));
+        $("btnInspApprove").addEventListener("click", () => approveTransferFromHome(t.id));
+      } else if (st === "IN_TRANSIT" && canConfirmReceiptHere) {
+        rejectBox.classList.add("hidden");
+        footer.innerHTML = `
+          <button id="btnInspCancel" type="button" class="px-3.5 py-2 rounded-xl bg-slate-200 text-xs font-semibold cursor-pointer">Close</button>
+          <button id="btnInspReceive" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold cursor-pointer">📥 Confirm Physical Receipt</button>
+        `;
+        $("btnInspCancel").addEventListener("click", () => $("transferInspectModal").classList.add("hidden"));
+        $("btnInspReceive").addEventListener("click", () => confirmReceiveTransferFromHome(t.id));
+      } else {
+        rejectBox.classList.add("hidden");
+        footer.innerHTML = `<button id="btnInspCancel" type="button" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer">Close</button>`;
+        $("btnInspCancel").addEventListener("click", () => $("transferInspectModal").classList.add("hidden"));
+      }
+
+      $("transferInspectModal").classList.remove("hidden");
+      refreshIcons();
+    }
+
+    async function approveTransferFromHome(trId) {
+      const approver = state.activeUser?.name || "APPROVER";
+      const btn = $("btnInspApprove");
+      if (btn) { btn.disabled = true; btn.textContent = "Approving..."; }
+      try {
+        await sbFetch(`stock_transfers?id=eq.${encodeURIComponent(trId)}`, {
+          method: "PATCH",
+          headers: { "Prefer": "return=minimal" },
+          body: { status: "IN_TRANSIT", approved_by: approver, approved_at_ms: Date.now() }
+        });
+        $("transferInspectModal").classList.add("hidden");
+        await refreshEverything(false);
+        toast("🚚 Approved! Stock deducted from source branch & marked IN TRANSIT.");
+      } catch (err) {
+        toast("Approval failed: " + (err.message || "SQL Error"));
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "✅ Approve (Mark In Transit)"; }
+      }
+    }
+
+    async function rejectTransferFromHome(trId) {
+      const approver = state.activeUser?.name || "APPROVER";
+      const reason = $("inInspRejectReason")?.value.trim() || "Rejected by approver";
+      const btn = $("btnInspReject");
+      if (btn) { btn.disabled = true; btn.textContent = "Rejecting..."; }
+      try {
+        await sbFetch(`stock_transfers?id=eq.${encodeURIComponent(trId)}`, {
+          method: "PATCH",
+          headers: { "Prefer": "return=minimal" },
+          body: { status: "REJECTED", approved_by: approver, approved_at_ms: Date.now(), reject_reason: reason }
+        });
+        $("transferInspectModal").classList.add("hidden");
+        await refreshEverything(false);
+        toast("❌ Stock transfer request rejected.");
+      } catch (err) {
+        toast("Reject failed: " + (err.message || "SQL Error"));
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "❌ Reject"; }
+      }
+    }
+
+    async function confirmReceiveTransferFromHome(trId) {
+      const receiver = state.activeUser?.name || "RECEIVER";
+      const btn = $("btnInspReceive");
+      if (btn) { btn.disabled = true; btn.textContent = "Confirming..."; }
+      try {
+        await sbFetch(`stock_transfers?id=eq.${encodeURIComponent(trId)}`, {
+          method: "PATCH",
+          headers: { "Prefer": "return=minimal" },
+          body: { status: "COMPLETED", received_by: receiver, received_at_ms: Date.now() }
+        });
+        $("transferInspectModal").classList.add("hidden");
+        await refreshEverything(false);
+        toast("✅ Transfer physically received! Unit added to branch SOH & marked AVAILABLE.");
+      } catch (err) {
+        toast("Confirm receipt failed: " + (err.message || "SQL Error"));
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "📥 Confirm Physical Receipt"; }
+      }
+    }
+
+    // =========================================================================
+    // UI RENDERERS (HERO PULSE, 5 MODULES, BULLETINS, SOP LINKS, STOCK CHECK)
+    // =========================================================================
+    function renderHeroPulseKpis() {
+      const today = getManilaTodayStr();
+      const thisMonthPrefix = today.slice(0, 7);
+      const lockedBranch = getLockedUserBranch(state.activeUser);
+
+      let todayNet = 0, todayUnits = 0, mtdNet = 0;
+      const todaySis = new Set();
+      const flMap = {};
+
+      state.salesRows.forEach(r => {
+        if (lockedBranch && r.branch !== lockedBranch) return;
+        if (r.date.startsWith(thisMonthPrefix)) mtdNet = round2(mtdNet + r.net);
+        if (r.date === today) {
+          todayNet = round2(todayNet + r.net);
+          if (r.status !== "CONVERTED") todayUnits += r.qty;
+          if (r.si) todaySis.add(`${r.branch}||${r.si}`);
+          if (r.fl && r.fl !== "UNASSIGNED" && r.net > 0) {
+            const f = flMap[r.fl] || (flMap[r.fl] = { fl: r.fl, branch: r.branch, net: 0, units: 0 });
+            f.net = round2(f.net + r.net);
+            if (r.status !== "CONVERTED") f.units += r.qty;
+          }
+        }
+      });
+
+      state.todayReceiptsCount = todaySis.size;
+
+      let sohTotal = 0, poBalTotal = 0;
+      state.skuStockList.forEach(s => {
+        if (lockedBranch) {
+          const cell = s.byBranch[lockedBranch] || { deliv: 0, sold: 0, poBal: 0 };
+          sohTotal += (cell.deliv - cell.sold);
+          poBalTotal += cell.poBal;
+        } else {
+          sohTotal += s.soh;
+          poBalTotal += s.poBal;
+        }
+      });
+
+      $("kpiSalesLabel").textContent = lockedBranch ? `${lockedBranch} Sales Today` : "Today's Net Sales (All 8)";
+      $("kpiTodaySales").textContent = fmtPhp(todayNet);
+      $("kpiTodaySalesSub").textContent = `${fmtInt(todaySis.size)} receipt${todaySis.size === 1 ? "" : "s"} encoded today`;
+      $("kpiTodayUnits").textContent = fmtInt(todayUnits);
+      $("kpiMonthSalesSub").textContent = `Month-to-Date: ${fmtCompactPhp(mtdNet)}`;
+      $("kpiSohLabel").textContent = lockedBranch ? `${lockedBranch} Stock (SOH)` : "Total Stock on Hand (All 8)";
+      $("kpiSohUnits").textContent = fmtInt(sohTotal);
+      $("kpiSohSub").textContent = state.stockIndexBuilt
+        ? (lockedBranch ? "Your store's sellable stock" : `Across ${state.branches.length} branches`)
+        : "Loading delivery catalog...";
+      $("kpiPoLabel").textContent = lockedBranch ? `${lockedBranch} Incoming PO` : "Incoming Open PO (All 8)";
+      $("kpiPoBal").textContent = fmtInt(poBalTotal);
+
+      const topFl = Object.values(flMap).sort((a, b) => b.net - a.net)[0];
+      if (topFl) {
+        $("topPerformerMain").textContent = `${topFl.fl} (${topFl.branch})`;
+        $("topPerformerSub").textContent = `${fmtPhp(topFl.net)} • ${fmtInt(topFl.units)} unit${topFl.units === 1 ? "" : "s"} sold today`;
+      } else {
+        $("topPerformerMain").textContent = lockedBranch ? `No ${lockedBranch} sales yet today` : "No POS sales yet today";
+        $("topPerformerSub").textContent = "Encode your first transaction in 4. POS to light up the board!";
+      }
+    }
+
+    function renderAppLaunchers() {
+      const apps = state.portalLinks.filter(l =>
+        String(l.category || "").toUpperCase() === "APP" &&
+        hasMinRole(state.activeUser,l.min_role) &&
+        hasModuleAccess(state.activeUser, l.slug, MODULE_TREE_PREFIXES)
+      );
+      $("roleAccessNote").textContent = `Showing ${apps.length} module${apps.length === 1 ? "" : "s"} for role: ${getUserRole(state.activeUser)}`;
+
+      const agingTotal = state.nearSixMonthCount + state.overSixMonthCount;
+      const palette = {
+        app_overview:    { grad: "from-indigo-600 to-blue-600",   badge: `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">Analytics &amp; FL</span>` },
+        app_inventory:   { grad: "from-teal-600 to-emerald-600",  badge: agingTotal > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">⏳ ${fmtInt(agingTotal)} FIFO Alert</span>` : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">SOH • P.Count</span>` },
+        app_po:          { grad: "from-amber-500 to-orange-600",  badge: `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">PO &amp; DR</span>` },
+        app_pos:         { grad: "from-emerald-600 to-teal-600",  badge: `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">${fmtInt(state.todayReceiptsCount)} today</span>` },
+        app_sys_control: { grad: "from-slate-800 to-slate-950",   badge: `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-300">SQL Tables</span>` }
+      };
+
+      $("appLauncherGrid").innerHTML = apps.length ? apps.map(app => {
+        const pal = palette[app.slug] || { grad: "from-teal-600 to-indigo-600", badge: "" };
+        const href = String(app.url || "").trim();
+        const hasUrl = isValidHref(href);
+        const external = isExternalHref(href);
+
+        if (hasUrl) {
+          return `<a href="${esc(href)}" target="${external ? "_blank" : "_self"}" ${external ? 'rel="noopener noreferrer"' : ""} class="group bg-white rounded-2xl border border-slate-200 hover:border-teal-400 hover:shadow-md p-4 flex flex-col justify-between gap-3 transition">
+            <div class="space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${pal.grad} flex items-center justify-center shadow-sm group-hover:scale-105 transition shrink-0">
+                  <i data-lucide="${esc(app.icon || "external-link")}" class="w-5 h-5 text-white"></i>
+                </div>
+                ${pal.badge}
+              </div>
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900 group-hover:text-teal-700 transition">${esc(app.title)}</h3>
+                <p class="text-[11px] text-slate-500 mt-1 leading-relaxed">${esc(app.subtitle)}</p>
+              </div>
+            </div>
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-extrabold text-teal-700">
+              <span>Launch Module</span>
+              <i data-lucide="${external ? "external-link" : "arrow-right"}" class="w-4 h-4 group-hover:translate-x-1 transition"></i>
+            </div>
+          </a>`;
+        }
+
+        return `<button type="button" class="unlinked-app-btn text-left bg-white rounded-2xl border border-dashed border-slate-300 hover:border-indigo-400 p-4 flex flex-col justify-between gap-3 transition cursor-pointer">
+          <div class="space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${pal.grad} opacity-80 flex items-center justify-center">
+                <i data-lucide="${esc(app.icon || "external-link")}" class="w-5 h-5 text-white"></i>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">Set URL</span>
+            </div>
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900">${esc(app.title)}</h3>
+              <p class="text-[11px] text-slate-500 mt-1 leading-relaxed">${esc(app.subtitle)}</p>
+            </div>
+          </div>
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-indigo-600">
+            <span>${isAdminOnly(state.activeUser) ? "Click to configure URL" : "Ask Admin to link URL"}</span>
+            <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+          </div>
+        </button>`;
+      }).join("") : `<div class="col-span-full rounded-2xl bg-white border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">No modules assigned to your account in the Access Control Tree. Contact Admin.</div>`;
+
+      $("appLauncherGrid").querySelectorAll(".unlinked-app-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (isAdminOnly(state.activeUser)) openManageLinksModal();
+          else toast("Module URL not linked yet.");
+        });
+      });
+
+      refreshIcons();
+    }
+
+    // =========================================================================
+    // EDITABLE STORE BULLETINS + PDF & IMAGE ATTACHMENT HANDLERS
+    // =========================================================================
+    function isAttachmentImage(url, type) {
+      const t = String(type || "").toUpperCase();
+      if (t === "IMAGE") return true;
+      if (t === "PDF") return false;
+      return /\.(png|jpe?g|webp|gif|svg)(\?|$)/i.test(String(url || ""));
+    }
+
+    function openImageLightbox(url, title) {
+      if (!url) return;
+      $("lightboxImg").src = url;
+      $("lightboxTitle").textContent = title || "Promo Attachment";
+      $("lightboxDownloadLink").href = url;
+      $("attachmentLightboxModal").classList.remove("hidden");
+    }
+
+    function renderAnnouncements() {
+      const locked = getLockedUserBranch(state.activeUser);
+      const canManage = isAdminOrBoss(state.activeUser) && state.hasNoticesTable;
+      const visible = state.announcements.filter(a => {
+        const tb = String(a.target_branch || "ALL").toUpperCase();
+        return !locked || tb === "ALL" || tb === locked;
+      });
+
+      $("noticesSub").textContent = state.hasNoticesTable
+        ? `${visible.length} active bulletin${visible.length === 1 ? "" : "s"} • Live from Supabase`
+        : "Store bulletins ready";
+
+      if (!visible.length) {
+        $("noticesList").innerHTML = `<div class="col-span-full rounded-xl bg-slate-50 border border-dashed border-slate-300 p-4 text-center text-xs text-slate-400 italic">No active announcements right now.</div>`;
+        return;
+      }
+
+      $("noticesList").innerHTML = visible.map(n => {
+        const p = String(n.priority || "INFO").toUpperCase();
+        const styleMap = {
+          URGENT: { wrap: "bg-rose-50/80 border-rose-200", pill: "bg-rose-600 text-white", title: "text-rose-950" },
+          PROMO:  { wrap: "bg-emerald-50/75 border-emerald-200", pill: "bg-emerald-600 text-white", title: "text-emerald-950" },
+          INFO:   { wrap: "bg-indigo-50/60 border-indigo-200", pill: "bg-indigo-600 text-white", title: "text-indigo-950" }
+        };
+        const st = styleMap[p] || styleMap.INFO;
+        const brTag = n.target_branch && n.target_branch !== "ALL"
+          ? `<span class="px-1.5 py-0.5 rounded bg-white/80 text-slate-700 border border-slate-200 text-[9px] font-bold">${esc(n.target_branch)}</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-white/80 text-slate-600 border border-slate-200 text-[9px] font-bold">ALL BRANCHES</span>`;
+
+        const attUrl = String(n.attachment_url || "").trim();
+        const attName = String(n.attachment_name || "Attachment").trim();
+        let attachmentHtml = "";
+        if (attUrl) {
+          if (isAttachmentImage(attUrl, n.attachment_type)) {
+            attachmentHtml = `<div class="pt-1.5">
+              <button type="button" data-lburl="${esc(attUrl)}" data-lbtitle="${esc(n.title)}" class="lb-open-btn group relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-white cursor-pointer">
+                <img src="${esc(attUrl)}" alt="${esc(attName)}" loading="lazy" class="w-full max-h-48 object-cover group-hover:scale-[1.02] transition" />
+                <span class="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-slate-900/80 text-white text-[10px] font-bold">🔍 Click to Zoom</span>
+              </button>
+            </div>`;
+          } else {
+            attachmentHtml = `<div class="pt-1.5">
+              <a href="${esc(attUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white hover:bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-extrabold shadow-2xs transition">
+                <span>📄</span>
+                <span class="truncate max-w-[240px]">${esc(attName)}</span>
+                <span class="text-[10px] text-indigo-500 uppercase">Open PDF &nearr;</span>
+              </a>
+            </div>`;
+          }
+        }
+
+        const adminBtns = (canManage && n.id)
+          ? `<div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-editid="${esc(n.id)}" class="edit-notice-btn px-2 py-0.5 rounded-lg bg-white/90 hover:bg-indigo-100 text-indigo-700 border border-slate-200 text-[10px] font-bold cursor-pointer">✏️ Edit</button>
+              <button type="button" data-archid="${esc(n.id)}" class="arch-notice-btn px-2 py-0.5 rounded-lg bg-white/90 hover:bg-rose-100 text-slate-500 hover:text-rose-700 border border-slate-200 text-[10px] font-bold cursor-pointer">Archive</button>
+            </div>`
+          : "";
+
+        return `<div class="rounded-xl border p-3.5 space-y-1.5 flex flex-col justify-between ${st.wrap}">
+          <div class="space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase ${st.pill}">${esc(p)}</span>
+                ${brTag}
+                <span class="text-[10px] text-slate-500">${esc(formatManilaDate(n.created_at))}</span>
+              </div>
+              ${adminBtns}
+            </div>
+            <h3 class="text-xs sm:text-sm font-extrabold ${st.title}">${esc(n.title)}</h3>
+            <p class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">${esc(n.message)}</p>
+            ${attachmentHtml}
+          </div>
+          <div class="text-[10px] text-slate-500 pt-1">Posted by <strong>${esc(n.posted_by || "ADMIN")}</strong></div>
+        </div>`;
+      }).join("");
+
+      $("noticesList").querySelectorAll(".lb-open-btn").forEach(btn => {
+        btn.addEventListener("click", () => openImageLightbox(btn.dataset.lburl, btn.dataset.lbtitle));
+      });
+      $("noticesList").querySelectorAll(".edit-notice-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const item = state.announcements.find(a => String(a.id) === String(btn.dataset.editid));
+          if (item) openNoticeModal(item);
+        });
+      });
+      $("noticesList").querySelectorAll(".arch-notice-btn").forEach(btn => {
+        btn.addEventListener("click", () => archiveAnnouncement(btn.dataset.archid));
+      });
+    }
+
+    function renderNoticeAttachmentPreview() {
+      const box = $("noticeAttachmentPreview");
+      const clearBtn = $("btnClearNoticeFile");
+      const pickLbl = $("btnPickNoticeFileLabel");
+
+      if (state.selectedNoticeFile) {
+        const f = state.selectedNoticeFile;
+        const isImg = f.type.startsWith("image/");
+        pickLbl.textContent = "Change File";
+        clearBtn.classList.remove("hidden");
+        box.classList.remove("hidden");
+        box.innerHTML = `<div class="flex items-center gap-2 bg-white rounded-lg border border-indigo-200 px-2.5 py-1.5 text-xs">
+          <span>${isImg ? "🖼️" : "📄"}</span>
+          <span class="font-bold text-slate-800 truncate flex-1">${esc(f.name)}</span>
+          <span class="text-[10px] text-slate-400">${(f.size / 1024).toFixed(0)} KB</span>
+        </div>`;
+        return;
+      }
+
+      if (state.existingNoticeAttachment && !state.removeExistingAttachment) {
+        const ex = state.existingNoticeAttachment;
+        pickLbl.textContent = "Replace Attachment";
+        clearBtn.classList.remove("hidden");
+        box.classList.remove("hidden");
+        box.innerHTML = `<div class="flex items-center gap-2 bg-white rounded-lg border border-emerald-200 px-2.5 py-1.5 text-xs">
+          <span>${ex.type === "IMAGE" ? "🖼️" : "📄"}</span>
+          <span class="font-bold text-emerald-800 truncate flex-1">Current: ${esc(ex.name || "Attached File")}</span>
+          <a href="${esc(ex.url)}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold text-indigo-600 hover:underline">View</a>
+        </div>`;
+        return;
+      }
+
+      pickLbl.textContent = "Choose PDF or Image";
+      clearBtn.classList.add("hidden");
+      box.classList.add("hidden");
+      box.innerHTML = "";
+    }
+
+    function openNoticeModal(noticeObj = null) {
+      if (!isAdminOrBoss(state.activeUser)) return;
+      $("inNoticeBranch").innerHTML = `<option value="ALL">All Branches</option>` +
+        state.branches.map(b => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join("");
+
+      state.selectedNoticeFile = null;
+      state.removeExistingAttachment = false;
+      if ($("inNoticeAttachment")) $("inNoticeAttachment").value = "";
+
+      if (noticeObj) {
+        state.editingNoticeId = noticeObj.id;
+        $("noticeModalTitle").textContent = "Edit Store Bulletin / Promo";
+        $("btnSubmitNotice").textContent = "Save Changes";
+        $("inNoticeTitle").value = noticeObj.title || "";
+        $("inNoticePriority").value = noticeObj.priority || "PROMO";
+        $("inNoticeBranch").value = noticeObj.target_branch || "ALL";
+        $("inNoticeMsg").value = noticeObj.message || "";
+        state.existingNoticeAttachment = noticeObj.attachment_url
+          ? { url: noticeObj.attachment_url, name: noticeObj.attachment_name || "Attachment", type: noticeObj.attachment_type || (isAttachmentImage(noticeObj.attachment_url, "") ? "IMAGE" : "PDF") }
+          : null;
+      } else {
+        state.editingNoticeId = null;
+        state.existingNoticeAttachment = null;
+        $("noticeModalTitle").textContent = "Post Store Bulletin / Promo";
+        $("btnSubmitNotice").textContent = "Publish Bulletin";
+        $("inNoticeTitle").value = "";
+        $("inNoticePriority").value = "PROMO";
+        $("inNoticeBranch").value = "ALL";
+        $("inNoticeMsg").value = "";
+      }
+
+      renderNoticeAttachmentPreview();
+      $("postNoticeModal").classList.remove("hidden");
+    }
+
+    async function saveAnnouncement() {
+      const title = $("inNoticeTitle").value.trim();
+      const message = $("inNoticeMsg").value.trim();
+      const priority = $("inNoticePriority").value;
+      const target_branch = $("inNoticeBranch").value || "ALL";
+      if (!title || !message) { toast("Please enter both a Headline and Message."); return; }
+
+      const isEdit = Boolean(state.editingNoticeId);
+      const btn = $("btnSubmitNotice");
+      btn.disabled = true;
+      btn.textContent = state.selectedNoticeFile ? "Uploading File..." : (isEdit ? "Saving..." : "Publishing...");
+
+      try {
+        let attachmentFields = {};
+        if (state.selectedNoticeFile) {
+          const uploaded = await uploadBulletinAttachmentToStorage(state.selectedNoticeFile);
+          attachmentFields = {
+            attachment_url: uploaded.url,
+            attachment_name: uploaded.name,
+            attachment_type: uploaded.type
+          };
+        } else if (state.removeExistingAttachment) {
+          attachmentFields = {
+            attachment_url: "",
+            attachment_name: "",
+            attachment_type: ""
+          };
+        }
+
+        if (isEdit) {
+          await sbFetch(`pos_announcements?id=eq.${encodeURIComponent(state.editingNoticeId)}`, {
+            method: "PATCH",
+            headers: { "Prefer": "return=minimal" },
+            body: { title, message, priority, target_branch, ...attachmentFields }
+          });
+          toast("Bulletin updated!");
+        } else {
+          await sbFetch("pos_announcements", {
+            method: "POST",
+            headers: { "Prefer": "return=minimal" },
+            body: [{
+              title, message, priority, target_branch,
+              posted_by: state.activeUser?.name || "ADMIN",
+              is_active: true,
+              ...attachmentFields
+            }]
+          });
+          toast("Bulletin published live to all branches!");
+        }
+
+        $("postNoticeModal").classList.add("hidden");
+        await loadAnnouncements();
+        renderAnnouncements();
+        persistHomeSessionCache();
+      } catch (err) {
+        toast("Save failed: " + (err.message || "SQL Error"));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = isEdit ? "Save Changes" : "Publish Bulletin";
+      }
+    }
+
+    async function archiveAnnouncement(id) {
+      if (!isAdminOrBoss(state.activeUser) || !id) return;
+      try {
+        await sbFetch(`pos_announcements?id=eq.${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          headers: { "Prefer": "return=minimal" },
+          body: { is_active: false }
+        });
+        state.announcements = state.announcements.filter(a => String(a.id) !== String(id));
+        renderAnnouncements();
+        persistHomeSessionCache();
+        toast("Bulletin archived.");
+      } catch (err) { toast("Archive failed: " + err.message); }
+    }
+
+    function renderSopLinks() {
+      const sops = state.portalLinks.filter(l => String(l.category || "").toUpperCase() === "SOP" && hasMinRole(state.activeUser,l.min_role));
+      $("sopLinksGrid").innerHTML = sops.map(s => {
+        const href = String(s.url || "").trim();
+        if (isValidHref(href)) {
+          return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" class="group rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 p-3 flex items-start gap-3 transition">
+            <div class="w-9 h-9 rounded-xl bg-slate-100 group-hover:bg-indigo-100 text-slate-600 group-hover:text-indigo-700 flex items-center justify-center shrink-0">
+              <i data-lucide="${esc(s.icon || "file-text")}" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-extrabold text-slate-900 group-hover:text-indigo-700 truncate">${esc(s.title)}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">${esc(s.subtitle)}</div>
+            </div>
+            <i data-lucide="external-link" class="w-3.5 h-3.5 text-slate-400 group-hover:text-indigo-600 shrink-0 mt-0.5"></i>
+          </a>`;
+        }
+        return `<div class="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-3 flex items-start gap-3 opacity-80">
+          <div class="w-9 h-9 rounded-xl bg-slate-200/70 text-slate-500 flex items-center justify-center shrink-0">
+            <i data-lucide="${esc(s.icon || "file-text")}" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-bold text-slate-700 truncate">${esc(s.title)}</span>
+              <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 shrink-0">Unlinked</span>
+            </div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${esc(s.subtitle)}</div>
+          </div>
+        </div>`;
+      }).join("");
+
+      refreshIcons();
+    }
+
+    function renderQuickStockResults() {
+      const q = state.quickStockQuery.trim().toLowerCase();
+      $("btnClearQuickStock").classList.toggle("hidden", !q);
+      const container = $("quickStockResults");
+
+      if (!q) {
+        container.innerHTML = `<div class="rounded-xl bg-slate-50 border border-slate-200 p-4 text-center text-xs text-slate-500">
+          Start typing any <strong>Model / Item Code / Color / IMEI</strong> above to instantly see which of the ${state.branches.length} branches currently hold units.
+        </div>`;
+        return;
+      }
+
+      if (!state.stockIndexBuilt) {
+        container.innerHTML = `<div class="rounded-xl bg-amber-50 border border-amber-200 p-4 text-center text-xs text-amber-800 font-semibold">Still loading 2026 Delivery &amp; PO catalog...</div>`;
+        return;
+      }
+
+      const compactQ = q.replace(/[^a-z0-9]/g, "");
+      const matchedImeis = compactQ.length >= 5
+        ? state.inStockImeis.filter(it => it.imeiKey.includes(compactQ)).slice(0, 6)
+        : [];
+      const matchedSkus = state.skuStockList.filter(s => s.blob.includes(q)).slice(0, 12);
+
+      const blocks = [];
+      if (matchedImeis.length) {
+        blocks.push(`<div class="rounded-xl border-2 border-emerald-300 bg-emerald-50/70 p-3 space-y-2">
+          <div class="text-[10px] font-extrabold uppercase text-emerald-800">✅ Exact In-Stock Serial / IMEI Match (${matchedImeis.length})</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${matchedImeis.map(it => {
+              const fifoTag = it.ageDays >= 180
+                ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-extrabold">⚠️ ${it.ageDays}d (&gt;6-Mo)</span>`
+                : (it.ageDays >= 150
+                  ? `<span class="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[9px] font-extrabold">⏳ ${it.ageDays}d (FIFO Priority)</span>`
+                  : `<span class="text-[10px] text-slate-500">${it.ageDays}d old</span>`);
+              return `<div class="bg-white rounded-xl border border-emerald-200 p-2.5 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <div class="font-mono font-extrabold text-slate-900 truncate">${esc(it.imei)}</div>
+                  <div class="text-[11px] font-bold text-indigo-700 truncate">${esc(it.code)} • ${esc(it.grouped)}</div>
+                  <div class="flex items-center gap-1.5 mt-0.5">
+                    <span class="text-[10px] text-slate-500">DR# ${esc(it.drNo || "—")} (${esc(it.drDate)})</span>
+                    ${fifoTag}
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-xl bg-teal-600 text-white text-[11px] font-extrabold shrink-0">${esc(it.branch)}</span>
+              </div>`;
+            }).join("")}
+          </div>
+        </div>`);
+      }
+
+      if (matchedSkus.length) {
+        blocks.push(`<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          ${matchedSkus.map(s => {
+            const availBranches = state.branches
+              .map(b => ({ label: b.shortLabel, name: b.name, qty: s.branchSoh[b.name] || 0 }))
+              .filter(x => x.qty !== 0);
+            const chipsHtml = availBranches.length
+              ? availBranches.map(x => {
+                  const cls = x.qty > 2
+                    ? "bg-emerald-100 text-emerald-900 border-emerald-200"
+                    : (x.qty >= 1 ? "bg-amber-100 text-amber-900 border-amber-200" : "bg-rose-100 text-rose-800 border-rose-200");
+                  return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-extrabold ${cls}">${esc(x.label)}: ${fmtInt(x.qty)}</span>`;
+                }).join("")
+              : `<span class="text-[11px] text-slate-400 italic">0 units on hand across all branches</span>`;
+
+            return `<div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2 hover:border-teal-300 transition">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-mono font-extrabold text-xs text-indigo-700 truncate">${esc(s.code)}</div>
+                  <div class="text-[11px] font-semibold text-slate-700 truncate">${esc(s.grouped)} • ${esc(s.supplier)}</div>
+                </div>
+                <div class="text-right shrink-0">
+                  <span class="px-2 py-0.5 rounded-lg text-xs font-extrabold ${s.soh > 0 ? "bg-teal-600 text-white" : "bg-slate-200 text-slate-600"}">Total: ${fmtInt(s.soh)}</span>
+                  ${s.poBal > 0 ? `<div class="text-[10px] font-bold text-amber-700 mt-0.5">+${fmtInt(s.poBal)} PO</div>` : ""}
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/80">${chipsHtml}</div>
+            </div>`;
+          }).join("")}
+        </div>`);
+      }
+
+      container.innerHTML = blocks.length
+        ? blocks.join("")
+        : `<div class="rounded-xl bg-slate-50 border border-slate-200 p-4 text-center text-xs text-slate-400 italic">No matching SKUs or in-stock IMEIs found for "${esc(state.quickStockQuery)}".</div>`;
+    }
+
+    // =========================================================================
+    // ADMIN / BOSS LIVE VIEWERS & ACCESS LOGSHEET MONITOR
+    // =========================================================================
+    function isSessionOnline(log) {
+      if (!log || String(log.status || "").toUpperCase() !== "ONLINE") return false;
+      const lastMs = Date.parse(log.last_seen || log.time_in || "");
+      return !isNaN(lastMs) && (Date.now() - lastMs) <= 105000;
+    }
+
+    async function loadMonitorAndCheckinBoard(silent = false) {
+      if (!isAdminOrBoss(state.activeUser)) return;
+      if (!silent) $("logsSpinIcon")?.classList.add("spin");
+      try {
+        state.accessLogs = await sbFetchAllPages("site_access_logs?select=*&order=time_in.desc", 15);
+        renderBranchCheckinBoard();
+        renderMonitorModal();
+      } catch (err) {
+        if (!silent) toast("Could not load access logs: " + err.message);
+      } finally {
+        $("logsSpinIcon")?.classList.remove("spin");
+      }
+    }
+
+    function renderBranchCheckinBoard() {
+      if (!isAdminOrBoss(state.activeUser)) return;
+      const today = getManilaTodayStr();
+      const onlineTotal = state.accessLogs.filter(isSessionOnline).length;
+      $("monitorBtnLabel").textContent = `${onlineTotal} Viewing Now • Logs`;
+
+      let checkedInBranches = 0;
+      const cards = state.branches.map(b => {
+        const brLogsToday = state.accessLogs.filter(l => String(l.branch || "").toUpperCase() === b.name && formatManilaDate(l.time_in) === today);
+        const onlineLogs = brLogsToday.filter(isSessionOnline);
+
+        if (onlineLogs.length > 0) {
+          checkedInBranches++;
+          return `<div class="rounded-xl bg-emerald-500/20 border border-emerald-400/40 p-2.5 space-y-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[11px] font-extrabold text-white truncate">${esc(b.shortLabel)}</span>
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+            </div>
+            <div class="text-[10px] font-bold text-emerald-200 truncate">${esc(onlineLogs[0].viewer_name)}</div>
+            <div class="text-[9px] text-emerald-300/90">${onlineLogs.length} online now</div>
+          </div>`;
+        }
+        if (brLogsToday.length > 0) {
+          checkedInBranches++;
+          return `<div class="rounded-xl bg-amber-500/15 border border-amber-400/30 p-2.5 space-y-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[11px] font-extrabold text-amber-100 truncate">${esc(b.shortLabel)}</span>
+              <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+            </div>
+            <div class="text-[10px] font-semibold text-amber-200 truncate">${esc(brLogsToday[0].viewer_name)}</div>
+            <div class="text-[9px] text-amber-200/80">Last: ${esc(formatManilaTime(brLogsToday[0].last_seen || brLogsToday[0].time_in))}</div>
+          </div>`;
+        }
+        return `<div class="rounded-xl bg-white/5 border border-white/10 p-2.5 space-y-1">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[11px] font-bold text-slate-400 truncate">${esc(b.shortLabel)}</span>
+            <span class="w-2 h-2 rounded-full bg-slate-600 shrink-0"></span>
+          </div>
+          <div class="text-[10px] text-slate-500">No check-in</div>
+          <div class="text-[9px] text-slate-600">Today</div>
+        </div>`;
+      });
+
+      $("checkinSummaryPill").textContent = `${checkedInBranches} / ${state.branches.length} branches active today`;
+      $("branchCheckinGrid").innerHTML = cards.join("");
+    }
+
+    function getFilteredLogs() {
+      const q = state.logFilterSearch.trim().toLowerCase();
+      return state.accessLogs.filter(l => {
+        const d = formatManilaDate(l.time_in);
+        if (state.logFilterDate && d !== state.logFilterDate) return false;
+        if (state.logFilterPage !== "ALL" && l.page_name !== state.logFilterPage) return false;
+        if (q && !`${d} ${l.viewer_name} ${l.role} ${l.branch} ${l.page_name} ${l.device_type}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function renderMonitorModal() {
+      const online = state.accessLogs.filter(isSessionOnline);
+      $("liveViewersCount").textContent = `${online.length} online`;
+
+      $("liveViewersList").innerHTML = online.length ? online.map(l => {
+        const mins = Math.max(0, (Date.now() - Date.parse(l.time_in || "")) / 60000);
+        return `<div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 flex items-start justify-between gap-2">
+          <div class="min-w-0 space-y-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+              <span class="text-xs font-extrabold text-slate-900 truncate">${esc(l.viewer_name)}</span>
+              <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-indigo-100 text-indigo-800">${esc(l.role)}</span>
+            </div>
+            <div class="text-[11px] font-semibold text-slate-600">${esc(l.page_name)} • ${esc(l.branch)}</div>
+            <div class="text-[10px] text-slate-500">In: ${esc(formatManilaTime(l.time_in))} • ${esc(l.device_type)}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded-lg bg-white border border-emerald-200 text-[10px] font-extrabold text-emerald-700 shrink-0">${esc(formatDurationMins(mins))}</span>
+        </div>`;
+      }).join("") : `<div class="col-span-full rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-400 italic">No active viewers online right now.</div>`;
+
+      const filtered = getFilteredLogs();
+      $("logsheetCountSub").textContent = `Showing ${Math.min(filtered.length, 300)} of ${fmtInt(filtered.length)} access records (Asia/Manila time)`;
+
+      $("tAccessLogs").innerHTML = filtered.length ? filtered.slice(0, 300).map(l => {
+        const live = isSessionOnline(l);
+        let outHtml = "";
+        let dur = Number(l.duration_mins) || 0;
+        if (live) {
+          outHtml = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Viewing Now</span>`;
+          dur = Math.max(0, (Date.now() - Date.parse(l.time_in || "")) / 60000);
+        } else if (l.time_out) {
+          outHtml = `<span class="font-mono text-slate-700">${esc(formatManilaTime(l.time_out))}</span>`;
+        } else {
+          outHtml = `<span class="font-mono text-slate-500">${esc(formatManilaTime(l.last_seen))} <span class="text-[9px] text-amber-700">(est.)</span></span>`;
+        }
+        return `<tr class="hover:bg-slate-50">
+          <td class="p-2.5 font-mono text-slate-600">${esc(formatManilaDate(l.time_in))}</td>
+          <td class="p-2.5 font-bold text-slate-900">${esc(l.viewer_name)}</td>
+          <td class="p-2.5"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${(l.role === "ADMIN" || l.role === "BOSS") ? "bg-indigo-50 text-indigo-700" : "bg-slate-100 text-slate-600"}">${esc(l.role)}</span></td>
+          <td class="p-2.5 font-semibold text-slate-700">${esc(l.branch)}</td>
+          <td class="p-2.5 font-medium text-teal-800">${esc(l.page_name)}</td>
+          <td class="p-2.5 text-slate-500">${esc(l.device_type)}</td>
+          <td class="p-2.5 font-mono text-slate-700">${esc(formatManilaTime(l.time_in))}</td>
+          <td class="p-2.5">${outHtml}</td>
+          <td class="p-2.5 text-right font-bold text-slate-800">${esc(formatDurationMins(dur))}</td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="9" class="p-6 text-center text-slate-400 italic">No access records match your filters.</td></tr>`;
+    }
+
+    function startAdminMonitorPolling() {
+      if (state.monitorPollTimer) clearInterval(state.monitorPollTimer);
+      state.monitorPollTimer = setInterval(() => {
+        if (document.visibilityState === "visible" && isAdminOrBoss(state.activeUser)) loadMonitorAndCheckinBoard(true);
+      }, 30000);
+    }
+
+    function exportLogsCsv() {
+      if (!isAdminOrBoss(state.activeUser)) return;
+      const rows = getFilteredLogs();
+      if (!rows.length) { toast("No log rows to export."); return; }
+      const csvCell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const headers = ["DATE_MANILA","VIEWER_NAME","ROLE","BRANCH","PAGE","DEVICE","TIME_IN","TIME_OUT","DURATION_MINS","STATUS"];
+      const lines = [headers.join(",")];
+      rows.forEach(l => {
+        const live = isSessionOnline(l);
+        const out = live ? "ONLINE NOW" : (l.time_out ? formatManilaTime(l.time_out) : formatManilaTime(l.last_seen) + " (est.)");
+        lines.push([formatManilaDate(l.time_in), l.viewer_name, l.role, l.branch, l.page_name, l.device_type, formatManilaTime(l.time_in), out, round2(l.duration_mins), live ? "ONLINE" : "OFFLINE"].map(csvCell).join(","));
+      });
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `JCT_Access_Logsheet_${getManilaTodayStr()}.csv`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast(`Exported ${fmtInt(rows.length)} access log rows!`);
+    }
+
+    function openManageLinksModal() {
+      if (!isAdminOnly(state.activeUser)) return;
+      $("linksEditorBody").innerHTML = state.portalLinks.map(l => `
+        <div class="rounded-xl border border-slate-200 p-3 bg-slate-50/70 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded text-[9px] font-extrabold uppercase ${l.category === "APP" ? "bg-teal-100 text-teal-800" : "bg-indigo-100 text-indigo-800"}">${esc(l.category)}</span>
+              <span class="text-xs font-extrabold text-slate-900">${esc(l.title)}</span>
+            </div>
+            <span class="text-[10px] font-bold text-slate-400">Min Role: ${esc(l.min_role)}</span>
+          </div>
+          <input type="text" data-linkslug="${esc(l.slug)}" value="${esc(l.url || "")}" placeholder="e.g. ./overview.html or https://drive.google.com/..." class="link-url-inp w-full bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-mono focus:ring-2 focus:ring-indigo-500" />
+        </div>`).join("");
+      $("manageLinksModal").classList.remove("hidden");
+    }
+
+    async function saveAllPortalLinks() {
+      if (!isAdminOnly(state.activeUser)) return;
+      const inputs = [...$("linksEditorBody").querySelectorAll(".link-url-inp")];
+      const btn = $("btnSaveAllLinks");
+      btn.disabled = true; btn.textContent = "Saving...";
+      const fallbackMap = {};
+      try {
+        for (const inp of inputs) {
+          const slug = inp.dataset.linkslug;
+          const url = inp.value.trim();
+          fallbackMap[slug] = url;
+          const localItem = state.portalLinks.find(x => x.slug === slug);
+          if (localItem) localItem.url = url || BUILTIN_MODULE_URLS[slug] || "";
+          if (state.hasLinksTable) {
+            await sbFetch(`pos_portal_links?slug=eq.${encodeURIComponent(slug)}`, {
+              method: "PATCH",
+              headers: { "Prefer": "return=minimal" },
+              body: { url }
+            });
+          }
+        }
+        try { localStorage.setItem(LOCAL_LINKS_FALLBACK_KEY, JSON.stringify(fallbackMap)); } catch (_) {}
+        $("manageLinksModal").classList.add("hidden");
+        renderAppLaunchers();
+        renderSopLinks();
+        persistHomeSessionCache();
+        toast(state.hasLinksTable ? "Portal & SOP links saved to Supabase!" : "Links saved locally.");
+      } catch (err) {
+        toast("Save failed: " + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = "Save Links to Supabase";
+      }
+    }
+
+    // =========================================================================
+    // BOOTSTRAP
+    // =========================================================================
+    function initHomeApp() {
+      if (window.__HOME_HUB_INIT__) return;
+      window.__HOME_HUB_INIT__ = true;
+      refreshIcons();
+
+      try {
+        const params = new URLSearchParams(window.location.search || "");
+        const next = params.get("next") || "";
+        if (next && /^[a-z0-9_\-]+\.html$/i.test(next)) {
+          state.pendingReturnTo = next;
+          $("pinRedirectNotice")?.classList.remove("hidden");
+        }
+      } catch (_) {}
+
+      updateManilaClock();
+      setInterval(updateManilaClock, 30000);
+
+      $("btnPinSubmit").addEventListener("click", handlePinSubmit);
+      $("inStaffPin").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); handlePinSubmit(); } });
+
+      // Forgot PIN / Reset Request
+      $("btnForgotPin").addEventListener("click", () => {
+        state.pinResetFormVisible = !state.pinResetFormVisible;
+        $("pinResetRequestForm")?.classList.toggle("hidden", !state.pinResetFormVisible);
+        if (state.pinResetFormVisible) {
+          $("inResetName")?.focus();
+          populateResetBranchDropdown();
+        }
+      });
+      $("btnCancelReset").addEventListener("click", () => {
+        state.pinResetFormVisible = false;
+        $("pinResetRequestForm")?.classList.add("hidden");
+        $("pinResetStatus")?.classList.add("hidden");
+        $("inResetName").value = "";
+        $("inResetBranch").value = "ALL";
+      });
+      $("btnSubmitResetRequest").addEventListener("click", submitPinResetRequest);
+      $("btnSignOut").addEventListener("click", handleSignOut);
+      $("btnRefreshAll").addEventListener("click", () => refreshEverything(true));
+
+      // Header Notification Bell scrolls smoothly to the permanent Notification Center
+      $("btnJumpNotifications").addEventListener("click", () => {
+        $("notificationCenterSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+
+      // Permanent Notification Center filter tabs
+      document.querySelectorAll(".notif-tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.notifTabFilter = btn.dataset.nfilter;
+          renderNotificationCenter();
+        });
+      });
+
+      $("btnCloseInspectModal").addEventListener("click", () => $("transferInspectModal").classList.add("hidden"));
+
+      $("btnOpenMonitor").addEventListener("click", () => {
+        if (!isAdminOrBoss(state.activeUser)) return;
+        if (!state.logFilterDate) { state.logFilterDate = getManilaTodayStr(); $("fLogDate").value = state.logFilterDate; }
+        $("monitorModal").classList.remove("hidden");
+        loadMonitorAndCheckinBoard(false);
+      });
+      $("btnCloseMonitor").addEventListener("click", () => $("monitorModal").classList.add("hidden"));
+      $("btnRefreshLogs").addEventListener("click", () => loadMonitorAndCheckinBoard(false));
+      $("btnExportLogsCsv").addEventListener("click", exportLogsCsv);
+      $("fLogDate").addEventListener("change", e => { state.logFilterDate = e.target.value; renderMonitorModal(); });
+      $("btnClearLogDate").addEventListener("click", () => { state.logFilterDate = ""; $("fLogDate").value = ""; renderMonitorModal(); });
+      $("fLogPage").addEventListener("change", e => { state.logFilterPage = e.target.value; renderMonitorModal(); });
+      $("fLogSearch").addEventListener("input", debounce(e => { state.logFilterSearch = e.target.value; renderMonitorModal(); }, 160));
+
+      $("btnOpenPostNotice").addEventListener("click", () => openNoticeModal(null));
+      $("btnClosePostNotice").addEventListener("click", () => $("postNoticeModal").classList.add("hidden"));
+      $("btnCancelPostNotice").addEventListener("click", () => $("postNoticeModal").classList.add("hidden"));
+      $("btnPickNoticeFile").addEventListener("click", () => $("inNoticeAttachment").click());
+      $("inNoticeAttachment").addEventListener("change", e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        state.selectedNoticeFile = file;
+        state.removeExistingAttachment = false;
+        renderNoticeAttachmentPreview();
+      });
+      $("btnClearNoticeFile").addEventListener("click", () => {
+        state.selectedNoticeFile = null;
+        if ($("inNoticeAttachment")) $("inNoticeAttachment").value = "";
+        if (state.existingNoticeAttachment) state.removeExistingAttachment = true;
+        renderNoticeAttachmentPreview();
+      });
+      $("btnSubmitNotice").addEventListener("click", saveAnnouncement);
+
+      $("btnCloseLightbox").addEventListener("click", () => $("attachmentLightboxModal").classList.add("hidden"));
+      $("attachmentLightboxModal").addEventListener("click", e => {
+        if (e.target === $("attachmentLightboxModal")) $("attachmentLightboxModal").classList.add("hidden");
+      });
+
+      $("btnManageLinks").addEventListener("click", openManageLinksModal);
+      $("btnCloseLinksModal").addEventListener("click", () => $("manageLinksModal").classList.add("hidden"));
+      $("btnCancelLinks").addEventListener("click", () => $("manageLinksModal").classList.add("hidden"));
+      $("btnSaveAllLinks").addEventListener("click", saveAllPortalLinks);
+
+      $("inQuickStockSearch").addEventListener("input", debounce(e => { state.quickStockQuery = e.target.value; renderQuickStockResults(); }, 150));
+      $("btnClearQuickStock").addEventListener("click", () => {
+        state.quickStockQuery = ""; $("inQuickStockSearch").value = ""; renderQuickStockResults(); $("inQuickStockSearch").focus();
+      });
+      $("chkStockIncludeSales").addEventListener("change", e => {
+        state.deductSalesInStockCheck = e.target.checked;
+        rebuildStockIndex();
+      });
+
+      window.addEventListener("pagehide", () => stampTimeOut(true));
+      window.addEventListener("beforeunload", () => stampTimeOut(true));
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && state.accessSessionId) sendHeartbeat();
+      });
+
+      // Hydrate from sessionStorage first (0ms render), then sync fresh in background
+      hydrateFromSessionCache();
+      refreshEverything(false);
+      tryAutoRestoreSession();
+    }
+
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initHomeApp);
+    else initHomeApp();
+  </script>
+</body>
+</html>

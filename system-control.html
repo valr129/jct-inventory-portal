@@ -1,0 +1,2031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>5. System Control — JCT Inventory &amp; Sales Control</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 0.9s linear infinite; }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { opacity: 1; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen pb-16">
+
+  <!-- TOP STICKY HEADER -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 shadow-sm">
+    <div class="w-full max-w-[1720px] mx-auto px-3.5 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
+        <a href="./index.html" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-extrabold border border-white/15 transition shrink-0" title="Back to Home Command Hub">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Home</span>
+        </a>
+
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-teal-500 to-emerald-500 flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5 text-white"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-extrabold text-white truncate">5. System Control — JCT Inventory &amp; Sales Control</h1>
+            <span class="hidden xl:inline-flex px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-white/10 text-teal-200 border border-white/15">JANBC • CABL • TITANIUM</span>
+          </div>
+          <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+            <span id="dbStatusPill" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30">
+              <span id="dbStatusDot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+              <span id="dbStatusText">Connecting to PostgreSQL...</span>
+            </span>
+            <span id="ownerScopeBadge" class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+              👑 Owner Full Access
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap">
+        <div class="flex items-center gap-1.5 bg-white/10 border border-white/15 rounded-xl px-2.5 py-1 text-[11px] text-slate-200">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
+          <span id="userUidLabel" class="font-bold text-white max-w-[160px] truncate">Verifying...</span>
+          <button id="btnSignOut" type="button" class="hidden ml-1 px-1.5 py-0.5 rounded-md bg-white/10 hover:bg-rose-500/30 text-slate-200 hover:text-rose-200 border border-white/10 text-[10px] font-bold cursor-pointer">Out</button>
+        </div>
+
+        <button id="btnExportCsv" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/15 text-xs font-semibold transition cursor-pointer" title="Export active table to CSV">
+          <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span class="hidden sm:inline">Export CSV</span>
+        </button>
+
+        <button id="btnReloadTable" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-xs transition cursor-pointer">
+          <i id="reloadIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Reload Table</span>
+        </button>
+
+        <button id="btnBackupRestore" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-xs transition cursor-pointer" title="Backup &amp; Restore All Portal Data">
+          <i data-lucide="database" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Backup / Restore</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="w-full max-w-[1720px] mx-auto px-3.5 sm:px-6 pt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- LEFT SIDEBAR: SUPABASE TABLE DIRECTORY -->
+    <aside class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-2xs p-3.5 space-y-4">
+      <div class="flex items-center justify-between px-1">
+        <div>
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Supabase Tables</h2>
+          <p class="text-[11px] text-slate-400">Select a table to edit or add rows</p>
+        </div>
+        <span id="tableCountBadge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-700">18 tables</span>
+      </div>
+
+      <div id="tableNavContainer" class="space-y-4"></div>
+    </aside>
+
+    <!-- RIGHT WORKSPACE: ACTIVE TABLE EDITOR -->
+    <section class="lg:col-span-9 space-y-4 min-w-0">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-5 space-y-3.5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="activeGroupTag" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-indigo-50 text-indigo-700 border border-indigo-200">1. Live Transaction Tables</span>
+              <code id="activeSqlName" class="px-2 py-0.5 rounded-md text-xs font-mono font-extrabold bg-slate-900 text-emerald-300">dsr_2026</code>
+              <span id="activeRowCountPill" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">0 rows</span>
+            </div>
+            <h2 id="activeTableTitle" class="text-base sm:text-lg font-extrabold text-slate-900 mt-1.5">POS Transactions &amp; Receipts</h2>
+            <p id="activeTableDesc" class="text-xs text-slate-500 mt-0.5">Edit cells inline or click "+ New Record" to encode directly into Supabase.</p>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap shrink-0">
+            <button id="btnSaveAllDirty" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow-xs transition cursor-pointer">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span id="btnSaveAllDirtyText">Save Modified (0)</span>
+            </button>
+
+            <button id="btnOpenNewRow" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              <span id="btnNewRowLabel">+ New Record</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-2 border-t border-slate-100 items-center">
+          <div class="sm:col-span-6 relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="inTableSearch" type="text" placeholder="Search Txn Ref#, IMEI, SI#, Branch, Name, Code..." class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-teal-500 outline-none" />
+          </div>
+          <div id="extraFilterWrap" class="sm:col-span-3">
+            <select id="selExtraFilter" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold"></select>
+          </div>
+          <div class="sm:col-span-3 flex items-center justify-end gap-2 text-[11px] text-slate-500">
+            <span id="dirtyHintText">Edit any cell directly, then click <strong>Save</strong>.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div id="tableMissingNotice" class="hidden p-8 text-center space-y-2">
+          <div class="w-10 h-10 mx-auto rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-extrabold">⚠️</div>
+          <h3 class="text-sm font-extrabold text-slate-900">Table Not Ready in Supabase Yet</h3>
+          <p id="tableMissingDesc" class="text-xs text-slate-500 max-w-md mx-auto">Please run Queries 07, 08 &amp; 09 in your Supabase SQL Editor first.</p>
+        </div>
+
+        <!-- Bulk Action Toolbar -->
+        <div id="bulkActionBar" class="hidden mb-3 flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-bold text-slate-500">Selected:</span>
+            <span id="bulkSelectedCount" class="text-[11px] font-extrabold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">0</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="bulkStatusAction" class="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold hidden">
+              <option value="">Change Status To...</option>
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="VOIDED">VOIDED</option>
+              <option value="CONVERTED">CONVERTED</option>
+              <option value="RESOLVED">RESOLVED</option>
+              <option value="FULLY SERVED">FULLY SERVED</option>
+              <option value="PENDING_APPROVAL">PENDING APPROVAL</option>
+              <option value="IN_TRANSIT">IN TRANSIT</option>
+              <option value="COMPLETED">COMPLETED</option>
+              <option value="REJECTED">REJECTED</option>
+            </select>
+            <button id="bulkApplyBtn" class="hidden px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold cursor-pointer">Apply</button>
+            <button id="bulkDeleteBtn" class="hidden px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold cursor-pointer">Delete Selected</button>
+          </div>
+        </div>
+
+        <div id="gridScrollWrap" class="overflow-x-auto max-h-[680px] overflow-y-auto">
+          <table class="w-full text-left text-xs whitespace-nowrap">
+            <thead id="tHead" class="bg-slate-900 text-slate-200 sticky top-0 z-20 text-[10px] uppercase tracking-wider"></thead>
+            <tbody id="tBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ADD NEW / FULL-ROW MODAL EDITOR -->
+  <div id="rowEditorModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between gap-2">
+        <div>
+          <code id="modalTableBadge" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">dsr_2026</code>
+          <h3 id="modalTitle" class="text-sm sm:text-base font-extrabold mt-1">Add New Record</h3>
+        </div>
+        <button id="btnCloseRowModal" type="button" class="p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="rowEditorForm" class="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1"></div>
+
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+        <span class="text-[11px] text-slate-500">Changes write directly to Supabase PostgreSQL.</span>
+        <div class="flex gap-2">
+          <button id="btnCancelRowModal" type="button" class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-xs font-semibold cursor-pointer">Cancel</button>
+          <button id="btnSubmitRowModal" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold cursor-pointer">Save to Supabase</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INLINE ADMIN SIGN-IN GATE OVERLAY -->
+  <div id="authGuardOverlay" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-6 shadow-2xl border border-slate-200 text-center space-y-4">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-indigo-600 to-teal-600 flex items-center justify-center shadow-md">
+        <i data-lucide="shield-check" class="w-6 h-6 text-white"></i>
+      </div>
+      <div class="space-y-1">
+        <h2 class="text-base font-extrabold text-slate-900">System Control — Admin Verification</h2>
+        <p class="text-xs text-slate-500">Enter your <strong>ADMIN PIN</strong> below to unlock System Control.</p>
+      </div>
+      <div class="space-y-2.5 text-left">
+        <input id="inlineAdminPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter ADMIN PIN" class="w-full bg-slate-50 border-2 border-slate-300 focus:border-indigo-500 rounded-xl px-4 py-2.5 text-center text-base font-mono font-extrabold tracking-[0.3em] text-slate-900 outline-none" />
+        <div id="inlinePinErr" class="hidden rounded-xl px-3 py-2 text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 text-center"></div>
+        <button id="btnInlineAdminLogin" type="button" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
+          Unlock System Control
+        </button>
+        <a href="./index.html" class="inline-flex items-center justify-center gap-1.5 w-full py-2 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+          &larr; Back to Home Command Hub
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROLE RESTRICTION OVERLAY -->
+  <div id="roleGuardOverlay" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-6 shadow-2xl border-2 border-rose-200 text-center space-y-4">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shadow-xs">
+        <i data-lucide="shield-alert" class="w-6 h-6"></i>
+      </div>
+      <div class="space-y-1">
+        <h2 class="text-base font-extrabold text-slate-900">System Control — Admin Only</h2>
+        <p id="roleGuardDesc" class="text-xs text-slate-600">System Control is restricted to authorized <strong>ADMIN</strong> accounts.</p>
+      </div>
+      <a href="./index.html" class="inline-flex items-center justify-center gap-1.5 w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-xs transition">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Back to Home Command Hub</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- DATA BACKUP & RESTORE MODAL -->
+  <div id="backupRestoreModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between gap-2">
+        <div>
+          <div class="w-8 h-8 rounded-xl bg-indigo-500 flex items-center justify-center shrink-0">
+            <i data-lucide="database" class="w-5 h-5 text-white"></i>
+          </div>
+          <h3 class="text-sm sm:text-base font-extrabold mt-1">Backup &amp; Restore Portal Data</h3>
+        </div>
+        <button id="btnCloseBackupRestore" type="button" class="p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
+        <!-- BACKUP SECTION -->
+        <div class="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs font-extrabold text-slate-900 uppercase">📥 Create Backup</h4>
+            <span class="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">Owner Only</span>
+          </div>
+          <p class="text-xs text-slate-600 mb-3">Downloads a JSON snapshot of all 18 Supabase tables. Includes transactions, users, branches, announcements, and portal links.</p>
+          <div class="flex items-center gap-2">
+            <button id="btnCreateBackup" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Create &amp; Download Backup</span>
+            </button>
+            <span id="backupStatusText" class="hidden text-xs text-slate-500 animate-pulse">Preparing backup...</span>
+          </div>
+          <div id="backupPreview" class="hidden mt-3 p-3 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-800 space-y-1">
+            <div class="flex items-center gap-1 text-[10px] font-bold uppercase text-blue-900">Backup Contents:</div>
+            <div id="backupTableList" class="text-[10px] text-blue-700 flex flex-wrap gap-1"></div>
+          </div>
+        </div>
+
+        <!-- RESTORE SECTION -->
+        <div class="bg-amber-50 rounded-xl border border-amber-200 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs font-extrabold text-slate-900 uppercase">📤 Restore from Backup</h4>
+            <span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">⚠️ Overwrites Data</span>
+          </div>
+          <p class="text-xs text-slate-600 mb-3">Upload a previously downloaded JSON backup file. This will replace all existing data in the selected tables. Use with caution.</p>
+          <div class="space-y-2">
+            <input id="backupRestoreFile" type="file" accept=".json" class="hidden" />
+            <div class="flex items-center gap-2">
+              <button id="btnPickBackupFile" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-amber-800 border border-amber-300 text-xs font-extrabold cursor-pointer">
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                <span id="backupFileLabel">Choose Backup File</span>
+              </button>
+              <button id="btnRestoreBackup" type="button" class="hidden px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                <span>Restore Backup</span>
+              </button>
+            </div>
+          </div>
+          <div id="restorePreview" class="hidden mt-3 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 space-y-1">
+            <div class="flex items-center gap-1 text-[10px] font-bold uppercase text-amber-900">Tables to Restore:</div>
+            <div id="restoreTableList" class="text-[10px] text-amber-700 flex flex-wrap gap-1"></div>
+          </div>
+        </div>
+
+        <!-- WARNING -->
+        <div class="rounded-xl border border-rose-200 bg-rose-50 p-3 space-y-2">
+          <div class="flex items-start gap-2">
+            <span class="text-rose-600 shrink-0">⚠️</span>
+            <div class="text-xs text-rose-800 space-y-1">
+              <div class="font-bold">Important Notes:</div>
+              <div class="text-[10px]">• Backups include all table data as of the export time.</div>
+              <div class="text-[10px]">• Restore will INSERT or UPDATE records by their primary key.</div>
+              <div class="text-[10px]">• Only System Control Owner (pin 2026 / id 1) can perform backup &amp; restore.</div>
+              <div class="text-[10px]">• Download a backup before making bulk changes.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+        <button id="btnCancelBackupRestore" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold cursor-pointer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden fixed bottom-5 right-4 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg max-w-sm"></div>
+
+  <script src="jct-config.js"></script>
+  <script src="jct-shared.js"></script>
+  <script>
+    // =========================================================================
+    // CONFIG — MODULE 5: SYSTEM CONTROL (SPEED UPGRADE + OWNER-ONLY GROUPS 1&3)
+    // =========================================================================
+    const CACHE_SYS_LOOKUPS_KEY = "JCT_CACHE_SYS_LOOKUPS_2026";
+
+    const ACCESS_TREE_MODULES = [
+      {
+        id: "mod_overview",
+        label: "1. Overview",
+        items: [
+          { key: "ov_dashboard", label: "Executive Sales & Stockflow Dashboard" },
+          { key: "ov_tracker",   label: "Live Unit & IMEI Lifecycle Tracker" }
+        ]
+      },
+      {
+        id: "mod_inventory",
+        label: "2. Inventory Control",
+        items: [
+          { key: "inv_soh",              label: "SOH & All-Branch Matrix" },
+          { key: "inv_req_transfer",     label: "Request Stock Transfer" },
+          { key: "inv_approve_transfer", label: "Approve / Reject Stock Transfers (Broadcast Notif)" },
+          { key: "inv_receive_transfer", label: "Confirm Receipt of In-Transit Transfers" },
+          { key: "inv_pcount",           label: "P.Count (Excel Upload)" },
+          { key: "inv_compare",          label: "P.Count vs. SOH Reconciliation" },
+          { key: "inv_age",              label: "Age Tracker (FIFO & Near 6-Mo)" },
+          { key: "inv_defective",        label: "Defective / RMA Units" }
+        ]
+      },
+      {
+        id: "mod_po",
+        label: "3. Purchase Order",
+        items: [
+          { key: "po_view",    label: "View POs, Deliveries & SKU Cross-Check" },
+          { key: "po_create",  label: "+ New PO (Manual & Excel/PDF Import)" },
+          { key: "po_receive", label: "+ Receive Delivery" }
+        ]
+      },
+      {
+        id: "mod_pos",
+        label: "4. POS",
+        items: [
+          { key: "pos_reservation", label: "1. Reservation Slip" },
+          { key: "pos_collection",  label: "2. Collection / AR" },
+          { key: "pos_invoice",     label: "3. Sales Invoice" },
+          { key: "pos_return",      label: "4. Sales Return" },
+          { key: "pos_eod",         label: "EOD Summary & Z-Reading" },
+          { key: "pos_void",        label: "Void / Delete POS Entries" }
+        ]
+      },
+      {
+        id: "mod_sys_control",
+        label: "5. System Control",
+        items: [
+          { key: "sys_master_setup", label: "2. Users, Branches & Dropdowns (Master Setup)" },
+          { key: "sys_owner_tables", label: "1. Live Transaction Tables & 3. Portal Content (Owner Only)" }
+        ]
+      }
+    ];
+
+    const ALL_TREE_PERMISSION_KEYS = ACCESS_TREE_MODULES.flatMap(m => m.items.map(i => i.key));
+
+    function formatAccessSummary(mods) {
+      const arr = parseAllowedModules(mods);
+      if (arr.includes("ALL")) return "ALL (Full Access)";
+      const valid = arr.filter(k => ALL_TREE_PERMISSION_KEYS.includes(k));
+      if (valid.length >= ALL_TREE_PERMISSION_KEYS.length) return "ALL (Full Access)";
+      return `${valid.length} permission${valid.length === 1 ? "" : "s"}`;
+    }
+
+    const state = {
+      activeUser: null,
+      activeTableKey: "dsr_2026",
+      rows: [],
+      dirtyMap: {},
+      searchQuery: "",
+      extraFilter: "ALL",
+      branches: [...FALLBACK_BRANCHES],
+      mops: [...FALLBACK_MOPS],
+      brands: [...FALLBACK_BRANDS],
+      modalMode: "CREATE",
+      modalPk: null,
+      armedDeletePk: "",
+      selectedPks: new Set()
+    };
+
+    // =========================================================================
+    // OWNER-ONLY VISIBILITY FOR GROUP 1 & GROUP 3 (FIX #4)
+    // =========================================================================
+    function isPrimaryOwner() {
+      const u = state.activeUser;
+      if (!u) return false;
+      const name = String(u.name || "").toUpperCase();
+      const pin = String(u.pin || "").trim();
+      const mods = parseAllowedModules(u.allowed_modules);
+      return Number(u.id) === 1 || pin === "2026" || /\bOWNER\b/.test(name) || mods.includes("sys_owner_tables");
+    }
+
+    function canAccessSystemControl() {
+      const u = state.activeUser;
+      if (!u) return false;
+      if (isPrimaryOwner()) return true;
+      if (String(u.role || "").toUpperCase() === "ADMIN") return true;
+      const mods = parseAllowedModules(u.allowed_modules);
+      return mods.includes("sys_master_setup") || mods.includes("sys_admin") || mods.includes("sys_owner_tables");
+    }
+
+    function getVisibleTableSchemas() {
+      const all = getTableSchemas();
+      if (isPrimaryOwner()) return all;
+      // Non-owner users ONLY see Group 2 ("2. Users, Branches & Dropdowns")
+      const filtered = {};
+      Object.entries(all).forEach(([k, cfg]) => {
+        if (cfg.group === "2. Users, Branches & Dropdowns") {
+          filtered[k] = cfg;
+        }
+      });
+      return filtered;
+    }
+
+    function setDbStatus(mode, text) {
+      const pill = $("dbStatusPill"), dot = $("dbStatusDot"), lbl = $("dbStatusText");
+      if (!pill || !dot || !lbl) return;
+      lbl.textContent = text;
+      const map = {
+        live: ["bg-emerald-500/20 text-emerald-200 border-emerald-400/30", "bg-emerald-400"],
+        warn: ["bg-amber-500/20 text-amber-200 border-amber-400/30", "bg-amber-400 animate-pulse"],
+        err:  ["bg-rose-500/20 text-rose-200 border-rose-400/30", "bg-rose-400"]
+      };
+      const [pCls, dCls] = map[mode] || map.warn;
+      pill.className = "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold border " + pCls;
+      dot.className = "w-1.5 h-1.5 rounded-full " + dCls;
+    }
+
+    // =========================================================================
+    function hydrateLookupsFromCache() {
+      try {
+        const raw = sessionStorage.getItem(CACHE_SYS_LOOKUPS_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.branches) && parsed.branches.length) state.branches = parsed.branches;
+        if (Array.isArray(parsed.mops) && parsed.mops.length) state.mops = parsed.mops;
+        if (Array.isArray(parsed.brands) && parsed.brands.length) state.brands = parsed.brands;
+      } catch (_) {}
+    }
+
+    async function refreshLookupLists() {
+      const safeGet = async (q) => { try { const { data } = await sbFetch(q); return Array.isArray(data) ? data : null; } catch (_) { return null; } };
+      const [brData, mopData, brandData] = await Promise.all([
+        safeGet("pos_branches?select=name&is_active=eq.true&order=sort_order.asc,name.asc"),
+        safeGet("pos_mops?select=name&is_active=eq.true&order=sort_order.asc,name.asc"),
+        safeGet("pos_brands?select=name&is_active=eq.true&order=sort_order.asc,name.asc")
+      ]);
+      if (brData?.length) state.branches = brData.map(r => String(r.name || "").trim().toUpperCase()).filter(Boolean);
+      if (mopData?.length) state.mops = mopData.map(r => String(r.name || "").trim().toUpperCase()).filter(Boolean);
+      if (brandData?.length) state.brands = brandData.map(r => String(r.name || "").trim().toUpperCase()).filter(Boolean);
+      try {
+        sessionStorage.setItem(CACHE_SYS_LOOKUPS_KEY, JSON.stringify({
+          branches: state.branches,
+          mops: state.mops,
+          brands: state.brands
+        }));
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // ALL 18 SUPABASE TABLE SCHEMAS
+    // =========================================================================
+    function getTableSchemas() {
+      const branchOpts = () => state.branches;
+      const branchAllOpts = () => ["ALL", ...state.branches];
+      const mopOpts = () => state.mops;
+      const brandOpts = () => state.brands;
+
+      return {
+        dsr_2026: {
+          group: "1. Live Transaction Tables",
+          label: "POS Transactions (dsr_2026)",
+          desc: "All Sales Invoices, Reservation Slips, Collections / AR, and Sales Returns.",
+          pk: "id", pkType: "text", idPrefix: "cdsr",
+          orderBy: "sale_date.desc,created_at_ms.desc",
+          allowCreate: true, allowDelete: true,
+          extraFilterField: "doc_type",
+          extraFilterOptions: ["ALL", "RESERVATION SLIP", "COLLECTION / AR", "SALES INVOICE", "SALES RETURN"],
+          columns: [
+            { key: "txn_ref",       label: "Txn Ref #",    type: "text",   upper: true, required: true, defaultVal: () => generateUniqueRef("SI"), width: "w-44" },
+            { key: "sale_date",     label: "Date",         type: "date",   required: true, defaultVal: () => getManilaTodayStr(), width: "w-32" },
+            { key: "doc_type",      label: "Doc Type",     type: "select", options: () => ["RESERVATION SLIP", "COLLECTION / AR", "SALES INVOICE", "SALES RETURN"], defaultVal: () => "SALES INVOICE", width: "w-40" },
+            { key: "branch",        label: "Branch",       type: "select", options: branchOpts, defaultVal: () => state.branches[0] || "SES MEGA", width: "w-32" },
+            { key: "si",            label: "Doc / SI #",   type: "text",   upper: true, required: true, width: "w-28" },
+            { key: "ref_si",        label: "Linked Ref#",  type: "text",   upper: true, width: "w-36" },
+            { key: "brand",         label: "Brand",        type: "select", options: brandOpts, defaultVal: () => "SAMSUNG CLPHONES", width: "w-36" },
+            { key: "model",         label: "Exact Code",   type: "text",   upper: true, required: true, width: "w-36" },
+            { key: "imei",          label: "IMEI/Serial",  type: "text",   upper: true, width: "w-36" },
+            { key: "qty",           label: "Qty",          type: "number", step: "1", defaultVal: () => 1, width: "w-20" },
+            { key: "tender_amount", label: "Tender (₱)",   type: "number", step: "0.01", defaultVal: () => 0, width: "w-28" },
+            { key: "total",         label: "Gross (₱)",    type: "number", step: "0.01", defaultVal: () => 0, width: "w-28" },
+            { key: "cost",          label: "Cost (₱)",     type: "number", step: "0.01", defaultVal: () => 0, width: "w-24" },
+            { key: "mop",           label: "MOP",          type: "select", options: mopOpts, defaultVal: () => "CASH", width: "w-32" },
+            { key: "customer",      label: "Customer",     type: "text",   width: "w-36" },
+            { key: "fl",            label: "Frontliner",   type: "text",   upper: true, width: "w-32" },
+            { key: "status",        label: "Status",       type: "select", options: () => ["ACTIVE", "CONVERTED", "VOIDED"], defaultVal: () => "ACTIVE", width: "w-28" },
+            { key: "notes",         label: "Notes",        type: "text",   width: "w-44" }
+          ]
+        },
+        stock_transfers: {
+          group: "1. Live Transaction Tables",
+          label: "Stock Transfers (3-Step)",
+          desc: "Inter-branch stock transfers (PENDING_APPROVAL → IN_TRANSIT → COMPLETED / REJECTED).",
+          pk: "id", pkType: "text", idPrefix: "tr",
+          orderBy: "transfer_date.desc,created_at_ms.desc",
+          allowCreate: true, allowDelete: true,
+          extraFilterField: "status",
+          extraFilterOptions: ["ALL", "PENDING_APPROVAL", "IN_TRANSIT", "COMPLETED", "REJECTED"],
+          columns: [
+            { key: "txn_ref",         label: "Txn Ref #",    type: "text",   upper: true, required: true, defaultVal: () => generateUniqueRef("TRF"), width: "w-44" },
+            { key: "transfer_date",   label: "Date",         type: "date",   required: true, defaultVal: () => getManilaTodayStr(), width: "w-32" },
+            { key: "from_branch",     label: "From Branch",  type: "select", options: branchOpts, defaultVal: () => state.branches[0] || "SES MEGA", width: "w-32" },
+            { key: "to_branch",       label: "To Branch",    type: "select", options: branchOpts, defaultVal: () => state.branches[1] || "SES GC", width: "w-32" },
+            { key: "exact_item_code", label: "Exact Code",   type: "text",   upper: true, required: true, width: "w-36" },
+            { key: "grouped_model",   label: "Model",        type: "text",   upper: true, width: "w-36" },
+            { key: "imei",            label: "IMEI/Serial",  type: "text",   upper: true, width: "w-36" },
+            { key: "qty",             label: "Qty",          type: "number", step: "1", defaultVal: () => 1, width: "w-20" },
+            { key: "status",          label: "Status",       type: "select", options: () => ["PENDING_APPROVAL", "IN_TRANSIT", "COMPLETED", "REJECTED"], defaultVal: () => "PENDING_APPROVAL", width: "w-40" },
+            { key: "requested_by",    label: "Requested By", type: "text",   upper: true, defaultVal: () => state.activeUser?.name || "ADMIN", width: "w-32" },
+            { key: "approver_name",   label: "Approver",     type: "text",   upper: true, width: "w-32" },
+            { key: "approved_by",     label: "Approved By",  type: "text",   upper: true, width: "w-32" },
+            { key: "received_by",     label: "Received By",  type: "text",   upper: true, width: "w-32" },
+            { key: "reject_reason",   label: "Reject Reason",type: "text",   width: "w-40" },
+            { key: "notes",           label: "Notes",        type: "text",   width: "w-44" }
+          ]
+        },
+        physical_counts: {
+          group: "1. Live Transaction Tables",
+          label: "Physical Counts (P.Count)",
+          desc: "Physical count entries used for P.Count vs. SOH reconciliation.",
+          pk: "id", pkType: "text", idPrefix: "pc",
+          orderBy: "count_date.desc,created_at_ms.desc",
+          allowCreate: true, allowDelete: true,
+          extraFilterField: "branch",
+          extraFilterOptions: () => ["ALL", ...state.branches],
+          columns: [
+            { key: "txn_ref",         label: "Batch Ref #",  type: "text",   upper: true, required: true, defaultVal: () => generateUniqueRef("PC"), width: "w-44" },
+            { key: "file_name",       label: "Excel File",   type: "text",   width: "w-40" },
+            { key: "count_date",      label: "Count Date",   type: "date",   required: true, defaultVal: () => getManilaTodayStr(), width: "w-32" },
+            { key: "branch",          label: "Branch",       type: "select", options: branchOpts, defaultVal: () => state.branches[0] || "SES MEGA", width: "w-32" },
+            { key: "exact_item_code", label: "Exact Code",   type: "text",   upper: true, required: true, width: "w-36" },
+            { key: "grouped_model",   label: "Model",        type: "text",   upper: true, width: "w-36" },
+            { key: "imei",            label: "IMEI/Serial",  type: "text",   upper: true, width: "w-36" },
+            { key: "counted_qty",     label: "Counted Qty",  type: "number", step: "1", defaultVal: () => 1, width: "w-24" },
+            { key: "counted_by",      label: "Counted By",   type: "text",   upper: true, defaultVal: () => state.activeUser?.name || "ADMIN", width: "w-32" },
+            { key: "remarks",         label: "Remarks",      type: "text",   width: "w-44" }
+          ]
+        },
+        defective_units: {
+          group: "1. Live Transaction Tables",
+          label: "Defective / RMA Units",
+          desc: "Defective and RMA units isolated from sellable SOH.",
+          pk: "id", pkType: "text", idPrefix: "def",
+          orderBy: "reported_date.desc,created_at_ms.desc",
+          allowCreate: true, allowDelete: true,
+          extraFilterField: "status",
+          extraFilterOptions: ["ALL", "DEFECTIVE - ON HAND", "SENT TO SERVICE / RMA", "RESOLVED"],
+          columns: [
+            { key: "txn_ref",         label: "Txn Ref #",    type: "text",   upper: true, required: true, defaultVal: () => generateUniqueRef("DEF"), width: "w-44" },
+            { key: "reported_date",   label: "Date",         type: "date",   required: true, defaultVal: () => getManilaTodayStr(), width: "w-32" },
+            { key: "branch",          label: "Branch",       type: "select", options: branchOpts, defaultVal: () => state.branches[0] || "SES MEGA", width: "w-32" },
+            { key: "exact_item_code", label: "Exact Code",   type: "text",   upper: true, required: true, width: "w-36" },
+            { key: "grouped_model",   label: "Model",        type: "text",   upper: true, width: "w-36" },
+            { key: "imei",            label: "IMEI/Serial",  type: "text",   upper: true, width: "w-36" },
+            { key: "qty",             label: "Qty",          type: "number", step: "1", defaultVal: () => 1, width: "w-20" },
+            { key: "issue_desc",      label: "Issue Desc",   type: "text",   required: true, width: "w-44" },
+            { key: "status",          label: "Status",       type: "select", options: () => ["DEFECTIVE - ON HAND", "SENT TO SERVICE / RMA", "RESOLVED"], defaultVal: () => "DEFECTIVE - ON HAND", width: "w-44" },
+            { key: "rma_ref",         label: "RMA Ref #",    type: "text",   upper: true, width: "w-32" }
+          ]
+        },
+        purchase_orders: {
+          group: "1. Live Transaction Tables",
+          label: "Purchase Orders (SQL)",
+          desc: "Purchase orders encoded directly in the portal (auto-recalculates balances).",
+          pk: "id", pkType: "text", idPrefix: "po",
+          orderBy: "po_date.desc,created_at_ms.desc",
+          allowCreate: true, allowDelete: true,
+          extraFilterField: "status",
+          extraFilterOptions: ["ALL", "UNSERVED", "PARTIALLY SERVED", "FULLY SERVED"],
+          columns: [
+            { key: "txn_ref",    label: "Txn Ref #",   type: "text",   upper: true, required: true, defaultVal: () => generateUniqueRef("PO"), width: "w-44" },
+            { key: "po_date",    label: "PO Date",     type: "date",   required: true, defaultVal: () => getManilaTodayStr(), width: "w-32" },
+            { key: "branch",     label: "Branch",      type: "select", options: branchOpts, defaultVal: () => state.branches[0] || "SES MEGA", width: "w-32" },
+            { key: "po_no",      label: "PO #",        type: "text",   upper: true, required: true, width: "w-32" },
+            { key: "supplier",   label: "Supplier",    type: "text",   upper: true, defaultVal: () => "SAMSUNG", width: "w-32" },
+            { key: "model_code", label: "Exact Code",  type: "text",   upper: true, required: true, width: "w-36" },
+            { key: "model",      label: "Model",       type: "text",   upper: true, width: "w-36" },
+            { key: "qty",        label: "PO Qty",      type: "number", step: "1", defaultVal: () => 1, width: "w-20" },
+            { key: "served_qty", label: "Served",      type: "number", step: "1", defaultVal: () => 0, width: "w-20" },
+            { key: "bal_qty",    label: "Bal Qty",     type: "number", step: "1", defaultVal: () => 1, width: "w-20" },
+            { key: "unit_cost",  label: "Unit Cost",   type: "number", step: "0.01", defaultVal: () => 0, width: "w-28" },
+            { key: "status",     label: "Status",      type: "select", options: () => ["UNSERVED", "PARTIALLY SERVED", "FULLY SERVED"], defaultVal: () => "UNSERVED", width: "w-36" }
+          ]
+        },
+        deliveries_received: {
+          group: "1. Live Transaction Tables",
+          label: "Deliveries Received (SQL)",
+          desc: "Supplier deliveries received via portal Module 3.",
+          pk: "id", pkType: "text", idPrefix: "dr",
+          orderBy: "delivery_date.desc,created_at_ms.desc",
+          allowCreate: true, allowDelete: true,
+          extraFilterField: "branch",
+          extraFilterOptions: () => ["ALL", ...state.branches],
+          columns: [
+            { key: "txn_ref",             label: "Txn Ref #",   type: "text",    upper: true, required: true, defaultVal: () => generateUniqueRef("DR"), width: "w-44" },
+            { key: "delivery_date",       label: "DR Date",     type: "date",    required: true, defaultVal: () => getManilaTodayStr(), width: "w-32" },
+            { key: "branch",              label: "Branch",      type: "select",  options: branchOpts, defaultVal: () => state.branches[0] || "SES MEGA", width: "w-32" },
+            { key: "dr_no",               label: "DR #",        type: "text",    upper: true, required: true, width: "w-32" },
+            { key: "po_no",               label: "PO #",        type: "text",    upper: true, width: "w-32" },
+            { key: "supplier",            label: "Supplier",    type: "text",    upper: true, defaultVal: () => "SAMSUNG", width: "w-32" },
+            { key: "exact_item_code",     label: "Exact Code",  type: "text",    upper: true, required: true, width: "w-36" },
+            { key: "grouped_model_color", label: "Model+Color", type: "text",    upper: true, width: "w-40" },
+            { key: "imei",                label: "IMEI/Serial", type: "text",    upper: true, width: "w-36" },
+            { key: "item_type",           label: "Type",        type: "select",  options: () => ["SERIALIZED", "NON-SERIALIZED"], defaultVal: () => "SERIALIZED", width: "w-36" },
+            { key: "qty",                 label: "Qty",         type: "number",  step: "1", defaultVal: () => 1, width: "w-20" },
+            { key: "unit_cost",           label: "Unit Cost",   type: "number",  step: "0.01", defaultVal: () => 0, width: "w-28" },
+            { key: "line_cost",           label: "Line Cost",   type: "number",  step: "0.01", defaultVal: () => 0, width: "w-28" },
+            { key: "is_foc",              label: "FOC",         type: "boolean", defaultVal: () => false, width: "w-20" }
+          ]
+        },
+        eod_reports: {
+          group: "1. Live Transaction Tables",
+          label: "EOD Shift Close (eod_reports)",
+          desc: "End-of-Day shift close & cash drawer Z-Reading submissions across branches.",
+          pk: "id", pkType: "text", idPrefix: "eod",
+          orderBy: "eod_date.desc,created_at_ms.desc",
+          allowCreate: false, allowDelete: true,
+          extraFilterField: "branch",
+          extraFilterOptions: () => ["ALL", ...state.branches],
+          columns: [
+            { key: "txn_ref",       label: "EOD Ref #",     type: "text",   upper: true, width: "w-44" },
+            { key: "eod_date",      label: "EOD Date",      type: "date",   width: "w-32" },
+            { key: "branch",        label: "Branch",        type: "select", options: branchOpts, width: "w-32" },
+            { key: "closed_by",     label: "Closed By",     type: "text",   upper: true, width: "w-32" },
+            { key: "si_count",      label: "SI #",          type: "number", step: "1", width: "w-16" },
+            { key: "rsv_count",     label: "RSV #",         type: "number", step: "1", width: "w-16" },
+            { key: "ar_count",      label: "AR #",          type: "number", step: "1", width: "w-16" },
+            { key: "ret_count",     label: "RET #",         type: "number", step: "1", width: "w-16" },
+            { key: "units_sold",    label: "Units",         type: "number", step: "1", width: "w-20" },
+            { key: "net_sales",     label: "SI Net (₱)",    type: "number", step: "0.01", width: "w-28" },
+            { key: "ar_collected",  label: "AR (₱)",        type: "number", step: "0.01", width: "w-24" },
+            { key: "returns_amt",   label: "Returns (₱)",   type: "number", step: "0.01", width: "w-24" },
+            { key: "expected_cash", label: "Exp. Cash (₱)", type: "number", step: "0.01", width: "w-28" },
+            { key: "actual_cash",   label: "Act. Cash (₱)", type: "number", step: "0.01", width: "w-28" },
+            { key: "cash_variance", label: "Variance (₱)",  type: "number", step: "0.01", width: "w-24" },
+            { key: "notes",         label: "Remarks",       type: "text",   width: "w-44" },
+            { key: "status",        label: "Status",        type: "select", options: () => ["SUBMITTED", "VERIFIED"], width: "w-28" }
+          ]
+        },
+        pos_users: {
+          group: "2. Users, Branches & Dropdowns",
+          label: "Staff PINs & Access Tree",
+          desc: "Manage Staff/Boss/Admin PINs, Roles, Store Locks & Granular Module Access Control Tree.",
+          pk: "id", pkType: "serial", orderBy: "id.asc",
+          allowCreate: true, allowDelete: true,
+          columns: [
+            { key: "name",            label: "Staff / User Name",  type: "text",        upper: true, required: true, placeholder: "MARIA SANTOS", width: "w-44" },
+            { key: "pin",             label: "Access PIN",         type: "text",        required: true, placeholder: "4821", width: "w-28" },
+            { key: "role",            label: "Role",               type: "select",      options: () => ["STAFF", "MANAGER", "BOSS", "ADMIN"], defaultVal: () => "STAFF", width: "w-32" },
+            { key: "branch",          label: "Assigned Branch",    type: "select",      options: branchAllOpts, defaultVal: () => "ALL", width: "w-36" },
+            { key: "allowed_modules", label: "Access Control Tree",type: "access_tree", width: "w-44" },
+            { key: "is_active",       label: "Active",             type: "boolean",     defaultVal: () => true, width: "w-20" }
+          ]
+        },
+        pos_item_master: {
+          group: "2. Users, Branches & Dropdowns",
+          label: "Item Master (Non-Ser SKUs)",
+          desc: "Non-serialized units, freebies, accessories & Care+ plans for the searchable Exact Item Code dropdown.",
+          pk: "id", pkType: "serial", orderBy: "exact_item_code.asc",
+          allowCreate: true, allowDelete: true,
+          extraFilterField: "track_type",
+          extraFilterOptions: ["ALL", "NON-SERIALIZED", "SERIALIZED", "CARE_PLUS"],
+          columns: [
+            { key: "exact_item_code",     label: "Exact Item Code",     type: "text",    upper: true, required: true, placeholder: "F-SSCTT25", width: "w-40" },
+            { key: "grouped_model_color", label: "Model / Description", type: "text",    upper: true, required: true, placeholder: "25W TRAVEL ADAPTER", width: "w-52" },
+            { key: "brand",               label: "Brand Category",      type: "select",  options: brandOpts, defaultVal: () => "SAMSUNG ACCS", width: "w-40" },
+            { key: "track_type",          label: "Track Type",          type: "select",  options: () => ["NON-SERIALIZED", "SERIALIZED", "CARE_PLUS"], defaultVal: () => "NON-SERIALIZED", width: "w-36" },
+            { key: "default_srp",         label: "Default SRP (₱)",     type: "number",  step: "0.01", defaultVal: () => 0, width: "w-28" },
+            { key: "default_cost",        label: "Default Cost (₱)",    type: "number",  step: "0.01", defaultVal: () => 0, width: "w-28" },
+            { key: "is_active",           label: "Active",              type: "boolean", defaultVal: () => true, width: "w-20" }
+          ]
+        },
+        pos_branches: {
+          group: "2. Users, Branches & Dropdowns",
+          label: "Store Branches (pos_branches)",
+          desc: "Manage store locations and column order across all modules.",
+          pk: "id", pkType: "serial", orderBy: "sort_order.asc,id.asc",
+          allowCreate: true, allowDelete: true,
+          columns: [
+            { key: "name",        label: "Full Branch Name", type: "text",    upper: true, required: true, placeholder: "SES BGC", width: "w-44" },
+            { key: "short_label", label: "Matrix Short Label",type: "text",   upper: true, required: true, placeholder: "SES BGC", width: "w-36" },
+            { key: "sort_order",  label: "Sort Order",       type: "number",  step: "1", defaultVal: () => 90, width: "w-24" },
+            { key: "is_active",   label: "Active",           type: "boolean", defaultVal: () => true, width: "w-20" }
+          ]
+        },
+        pos_mops: {
+          group: "2. Users, Branches & Dropdowns",
+          label: "Modes of Payment (pos_mops)",
+          desc: "Configure POS payment methods and whether Bank/Term/Ref# details are prompted.",
+          pk: "id", pkType: "serial", orderBy: "sort_order.asc,id.asc",
+          allowCreate: true, allowDelete: true,
+          columns: [
+            { key: "name",             label: "MOP Name",        type: "text",    upper: true, required: true, placeholder: "SKYRO", width: "w-44" },
+            { key: "requires_details", label: "Show Bank/Ref#",  type: "boolean", defaultVal: () => true, width: "w-28" },
+            { key: "sort_order",       label: "Sort Order",      type: "number",  step: "1", defaultVal: () => 85, width: "w-24" },
+            { key: "is_active",        label: "Active",          type: "boolean", defaultVal: () => true, width: "w-20" }
+          ]
+        },
+        pos_brands: {
+          group: "2. Users, Branches & Dropdowns",
+          label: "Brand Categories (pos_brands)",
+          desc: "Product brand categories in POS & Overview.",
+          pk: "id", pkType: "serial", orderBy: "sort_order.asc,id.asc",
+          allowCreate: true, allowDelete: true,
+          columns: [
+            { key: "name",       label: "Brand Category", type: "text",    upper: true, required: true, placeholder: "HONOR", width: "w-48" },
+            { key: "sort_order", label: "Sort Order",     type: "number",  step: "1", defaultVal: () => 75, width: "w-24" },
+            { key: "is_active",  label: "Active",         type: "boolean", defaultVal: () => true, width: "w-20" }
+          ]
+        },
+        pos_banks: {
+          group: "2. Users, Branches & Dropdowns",
+          label: "Issuing Banks & Partners",
+          desc: "Standardized bank and installment partner list.",
+          pk: "id", pkType: "serial", orderBy: "sort_order.asc,id.asc",
+          allowCreate: true, allowDelete: true,
+          columns: [
+            { key: "name",       label: "Bank / Partner", type: "text",    upper: true, required: true, placeholder: "SKYRO", width: "w-48" },
+            { key: "sort_order", label: "Sort Order",     type: "number",  step: "1", defaultVal: () => 150, width: "w-24" },
+            { key: "is_active",  label: "Active",         type: "boolean", defaultVal: () => true, width: "w-20" }
+          ]
+        },
+        pos_terms: {
+          group: "2. Users, Branches & Dropdowns",
+          label: "Installment Terms (pos_terms)",
+          desc: "Payment terms (STRAIGHT, 3 MOS, 6 MOS, 12 MOS, 24 MOS...).",
+          pk: "id", pkType: "serial", orderBy: "sort_order.asc,id.asc",
+          allowCreate: true, allowDelete: true,
+          columns: [
+            { key: "name",       label: "Term Label", type: "text",    upper: true, required: true, placeholder: "15 MOS", width: "w-40" },
+            { key: "sort_order", label: "Sort Order", type: "number",  step: "1", defaultVal: () => 55, width: "w-24" },
+            { key: "is_active",  label: "Active",     type: "boolean", defaultVal: () => true, width: "w-20" }
+          ]
+        },
+        pos_frontliners: {
+          group: "2. Users, Branches & Dropdowns",
+          label: "Frontliners Directory",
+          desc: "Auto-populated & editable directory of store frontliners.",
+          pk: "id", pkType: "serial", orderBy: "name.asc",
+          allowCreate: true, allowDelete: true,
+          columns: [
+            { key: "name",           label: "Frontliner Name", type: "text",    upper: true, required: true, width: "w-48" },
+            { key: "primary_branch", label: "Primary Branch",  type: "select",  options: branchAllOpts, defaultVal: () => "SES MEGA", width: "w-36" },
+            { key: "is_active",      label: "Active",          type: "boolean", defaultVal: () => true, width: "w-20" }
+          ]
+        },
+        pos_announcements: {
+          group: "3. Portal Content & Audit Logs",
+          label: "Store Bulletins & Promos",
+          desc: "Pinned announcements, promo posters & PDF attachments displayed on the Home Command Hub.",
+          pk: "id", pkType: "serial", orderBy: "created_at.desc",
+          allowCreate: true, allowDelete: true,
+          columns: [
+            { key: "title",           label: "Headline",      type: "text",    required: true, width: "w-48" },
+            { key: "priority",        label: "Priority",      type: "select",  options: () => ["PROMO", "URGENT", "INFO"], defaultVal: () => "PROMO", width: "w-28" },
+            { key: "target_branch",   label: "Target Branch", type: "select",  options: branchAllOpts, defaultVal: () => "ALL", width: "w-32" },
+            { key: "message",         label: "Message",       type: "text",    required: true, width: "w-56" },
+            { key: "attachment_name", label: "Attachment",    type: "text",    width: "w-36" },
+            { key: "attachment_url",  label: "File URL",      type: "text",    width: "w-44" },
+            { key: "posted_by",       label: "Posted By",     type: "text",    upper: true, defaultVal: () => state.activeUser?.name || "ADMIN", width: "w-32" },
+            { key: "is_active",       label: "Active",        type: "boolean", defaultVal: () => true, width: "w-20" }
+          ]
+        },
+        pos_portal_links: {
+          group: "3. Portal Content & Audit Logs",
+          label: "Portal Modules & SOP Links",
+          desc: "Manage the 5 Quick Launch Modules and Store SOP Quick-Links.",
+          pk: "id", pkType: "serial", orderBy: "category.asc,sort_order.asc",
+          allowCreate: true, allowDelete: true,
+          columns: [
+            { key: "slug",       label: "Slug Key",   type: "text",    required: true, width: "w-36" },
+            { key: "category",   label: "Category",   type: "select",  options: () => ["APP", "SOP"], defaultVal: () => "SOP", width: "w-24" },
+            { key: "title",      label: "Title",      type: "text",    required: true, width: "w-44" },
+            { key: "subtitle",   label: "Subtitle",   type: "text",    width: "w-52" },
+            { key: "url",        label: "URL / Path", type: "text",    width: "w-48" },
+            { key: "min_role",   label: "Min Role",   type: "select",  options: () => ["STAFF", "MANAGER", "BOSS", "ADMIN"], defaultVal: () => "STAFF", width: "w-28" },
+            { key: "sort_order", label: "Sort",       type: "number",  step: "1", defaultVal: () => 50, width: "w-20" },
+            { key: "is_active",  label: "Active",     type: "boolean", defaultVal: () => true, width: "w-20" }
+          ]
+        },
+        site_access_logs: {
+          group: "3. Portal Content & Audit Logs",
+          label: "Access Logsheet (Audit Trail)",
+          desc: "Read-only Time-In / Time-Out audit log across all 5 portal modules.",
+          pk: "id", pkType: "text", orderBy: "time_in.desc",
+          allowCreate: false, allowDelete: false, readOnly: true,
+          columns: [
+            { key: "viewer_name",   label: "Viewer Name", type: "readonly" },
+            { key: "role",          label: "Role",        type: "readonly" },
+            { key: "branch",        label: "Branch",      type: "readonly" },
+            { key: "page_name",     label: "Module",      type: "readonly" },
+            { key: "device_type",   label: "Device",      type: "readonly" },
+            { key: "time_in",       label: "Time In",     type: "readonly" },
+            { key: "time_out",      label: "Time Out",    type: "readonly" },
+            { key: "duration_mins", label: "Duration (m)",type: "readonly" },
+            { key: "status",        label: "Status",      type: "readonly" }
+          ]
+        }
+      };
+    }
+
+    // =========================================================================
+    // RENDER LEFT SIDEBAR DIRECTORY & LOAD ACTIVE TABLE
+    // =========================================================================
+    function renderTableDirectory() {
+      const schemas = getVisibleTableSchemas();
+      const entries = Object.entries(schemas);
+      $("tableCountBadge").textContent = `${entries.length} table${entries.length === 1 ? "" : "s"}`;
+
+      if (!schemas[state.activeTableKey] && entries.length) {
+        state.activeTableKey = entries[0][0];
+      }
+
+      const groups = {};
+      entries.forEach(([key, cfg]) => {
+        if (!groups[cfg.group]) groups[cfg.group] = [];
+        groups[cfg.group].push({ key, ...cfg });
+      });
+
+      $("tableNavContainer").innerHTML = Object.entries(groups).map(([grpName, items]) => `
+        <div class="space-y-1">
+          <div class="px-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">${esc(grpName)}</div>
+          <div class="space-y-1">
+            ${items.map(it => {
+              const active = state.activeTableKey === it.key;
+              return `<button type="button" data-tkey="${esc(it.key)}" class="tbl-nav-btn w-full text-left px-3 py-2 rounded-xl text-xs transition flex items-center justify-between gap-2 cursor-pointer ${
+                active ? "bg-slate-900 text-white font-extrabold shadow-2xs" : "text-slate-700 hover:bg-slate-100 font-semibold"
+              }">
+                <span class="truncate">${esc(it.label)}</span>
+                ${it.readOnly ? `<span class="text-[9px] px-1.5 py-0.5 rounded ${active ? "bg-white/15 text-slate-200" : "bg-slate-100 text-slate-500"}">Audit</span>` : ""}
+              </button>`;
+            }).join("")}
+          </div>
+        </div>`).join("");
+
+      $("tableNavContainer").querySelectorAll(".tbl-nav-btn").forEach(btn => {
+        btn.addEventListener("click", () => selectTable(btn.dataset.tkey));
+      });
+    }
+
+    async function selectTable(tableKey) {
+      const schemas = getVisibleTableSchemas();
+      const allSchemas = getTableSchemas();
+      if (!schemas[tableKey]) {
+        if (allSchemas[tableKey] && !isPrimaryOwner()) {
+          toast("Owner access required for that table.");
+        } else {
+          toast("Table not found or not visible to your role.");
+        }
+        return;
+      }
+      state.activeTableKey = tableKey;
+      state.dirtyMap = {};
+      state.searchQuery = "";
+      state.extraFilter = "ALL";
+      state.armedDeletePk = "";
+      if ($("inTableSearch")) $("inTableSearch").value = "";
+      updateSaveAllDirtyBtn();
+      renderTableDirectory();
+      await loadActiveTable(false);
+    }
+
+    async function loadActiveTable(showToastMsg = false) {
+      const schemas = getVisibleTableSchemas();
+      const cfg = schemas[state.activeTableKey];
+      if (!cfg) return;
+
+      $("activeGroupTag").textContent = cfg.group;
+      $("activeSqlName").textContent = state.activeTableKey;
+      $("activeTableTitle").textContent = cfg.label;
+      $("activeTableDesc").textContent = cfg.desc;
+      $("btnOpenNewRow").classList.toggle("hidden", !cfg.allowCreate);
+      $("btnNewRowLabel").textContent = `+ New ${cfg.label.split("(")[0].trim()}`;
+
+      if (cfg.extraFilterField) {
+        const opts = typeof cfg.extraFilterOptions === "function" ? cfg.extraFilterOptions() : cfg.extraFilterOptions;
+        $("selExtraFilter").innerHTML = opts.map(o => `<option value="${esc(o)}">${o === "ALL" ? `Filter: All (${cfg.extraFilterField})` : esc(o)}</option>`).join("");
+        $("selExtraFilter").value = state.extraFilter;
+        $("extraFilterWrap").classList.remove("hidden");
+      } else {
+        $("extraFilterWrap").classList.add("hidden");
+      }
+
+      $("reloadIcon")?.classList.add("spin");
+      setDbStatus("warn", `Loading ${state.activeTableKey}...`);
+
+      try {
+        let rows = [];
+        if (state.activeTableKey === "pos_users") {
+          try {
+            const { data } = await sbFetch("rpc/admin_list_users", {
+              method: "POST",
+              body: { p_admin_pin: state.activeUser?.pin || "" }
+            });
+            rows = Array.isArray(data) ? data : [];
+          } catch (_) {
+            rows = await sbFetchAllPages(`pos_users?select=*&order=${cfg.orderBy}`, 10);
+          }
+        } else {
+          rows = await sbFetchAllPages(`${state.activeTableKey}?select=*&order=${cfg.orderBy}`, 20);
+        }
+
+        state.rows = rows;
+        state.dirtyMap = {};
+        updateSaveAllDirtyBtn();
+        $("tableMissingNotice").classList.add("hidden");
+        $("gridScrollWrap").classList.remove("hidden");
+        renderEditableGrid();
+        setDbStatus("live", `PostgreSQL Live • ${rows.length} rows`);
+        if (showToastMsg) toast(`Reloaded ${rows.length} rows from ${state.activeTableKey}!`);
+      } catch (err) {
+        state.rows = [];
+        $("gridScrollWrap").classList.add("hidden");
+        $("tableMissingDesc").textContent = `Could not query '${state.activeTableKey}': ${err.message || "Table not created yet"}. Please run Queries 07, 08 & 09 in Supabase SQL Editor.`;
+        $("tableMissingNotice").classList.remove("hidden");
+        setDbStatus("err", "Table Notice");
+      } finally {
+        $("reloadIcon")?.classList.remove("spin");
+      }
+    }
+
+    // =========================================================================
+    // INLINE GRID RENDERER & EVENT DELEGATION (ZERO UI FREEZE)
+    // =========================================================================
+    function getFilteredRows() {
+      const cfg = getVisibleTableSchemas()[state.activeTableKey];
+      if (!cfg) return [];
+      const q = state.searchQuery.trim().toLowerCase();
+      return state.rows.filter(r => {
+        if (cfg.extraFilterField && state.extraFilter !== "ALL") {
+          const v = String(r[cfg.extraFilterField] || "").trim().toUpperCase();
+          if (v !== state.extraFilter) return false;
+        }
+        if (q) {
+          const blob = Object.values(r).map(v => (typeof v === "object" && v !== null) ? JSON.stringify(v) : String(v ?? "")).join(" ").toLowerCase();
+          if (!blob.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function markCellDirty(pkStr, key, val) {
+      if (!state.dirtyMap[pkStr]) state.dirtyMap[pkStr] = {};
+      state.dirtyMap[pkStr][key] = val;
+      updateSaveAllDirtyBtn();
+      const tr = $("tBody").querySelector(`tr[data-pk="${CSS.escape(pkStr)}"]`);
+      if (tr) {
+        tr.classList.add("bg-amber-50/70");
+        const saveBtn = tr.querySelector(".row-save-btn");
+        if (saveBtn) saveBtn.classList.remove("hidden");
+      }
+    }
+
+    function updateSaveAllDirtyBtn() {
+      const count = Object.keys(state.dirtyMap).length;
+      const btn = $("btnSaveAllDirty");
+      if (!btn) return;
+      if (count > 0) {
+        $("btnSaveAllDirtyText").textContent = `Save Modified (${count})`;
+        btn.classList.remove("hidden");
+      } else {
+        btn.classList.add("hidden");
+      }
+    }
+
+    function renderEditableGrid() {
+      const cfg = getVisibleTableSchemas()[state.activeTableKey];
+      if (!cfg) return;
+      const visible = getFilteredRows();
+      $("activeRowCountPill").textContent = `${visible.length.toLocaleString("en-PH")} rows`;
+
+      $("tHead").innerHTML = `<tr>
+        <th class="p-2.5 text-center">
+          <input type="checkbox" id="gridSelectAll" class="w-4 h-4 rounded border-slate-300 text-teal-600 cursor-pointer" />
+        </th>
+        ${cfg.columns.map(c => `<th class="p-2.5">${esc(c.label)}</th>`).join("")}
+        ${!cfg.readOnly ? `<th class="p-2.5 text-right sticky right-0 bg-slate-900 z-20">Actions</th>` : ""}
+      </tr>`;
+
+      // Select-all handler
+      const selectAllChk = $("gridSelectAll");
+      if (selectAllChk) {
+        selectAllChk.checked = visible.length > 0 && visible.every(r => state.selectedPks.has(String(r[cfg.pk])));
+        selectAllChk.onchange = () => {
+          visible.forEach(r => {
+            const pk = String(r[cfg.pk]);
+            if (selectAllChk.checked) state.selectedPks.add(pk); else state.selectedPks.delete(pk);
+          });
+          renderEditableGrid();
+          updateBulkActionBar();
+        };
+      }
+
+      if (!visible.length) {
+        const span = cfg.columns.length + (cfg.readOnly ? 0 : 1) + 1;
+        $("tBody").innerHTML = `<tr><td colspan="${span}" class="p-8 text-center text-slate-400 italic">No records found in <strong>${esc(state.activeTableKey)}</strong> for the active filter.</td></tr>`;
+        return;
+      }
+
+      $("tBody").innerHTML = visible.slice(0, 250).map(row => {
+        const pkStr = String(row[cfg.pk]);
+        const dirtyObj = state.dirtyMap[pkStr] || {};
+        const isDirty = Object.keys(dirtyObj).length > 0;
+        const selected = state.selectedPks.has(pkStr);
+
+        const cells = cfg.columns.map(col => {
+          const curVal = dirtyObj[col.key] !== undefined ? dirtyObj[col.key] : row[col.key];
+          if (col.type === "access_tree") {
+            const summary = formatAccessSummary(curVal);
+            const isAll = summary.startsWith("ALL");
+            return `<td class="p-1.5">
+              <button type="button" data-editpk="${esc(pkStr)}" class="tree-badge-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                isAll ? "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100" : "bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100"
+              }">
+                <span>🌳</span>
+                <span>${esc(summary)}</span>
+              </button>
+            </td>`;
+          }
+          if (cfg.readOnly || col.type === "readonly") {
+            return `<td class="p-2 text-slate-700 font-medium">${esc(curVal ?? "—")}</td>`;
+          }
+          if (col.type === "boolean") {
+            return `<td class="p-2 text-center">
+              <input type="checkbox" data-pk="${esc(pkStr)}" data-key="${esc(col.key)}" ${Boolean(curVal) ? "checked" : ""} class="grid-chk w-4 h-4 rounded border-slate-300 text-teal-600 cursor-pointer" />
+            </td>`;
+          }
+          if (col.type === "select") {
+            const opts = typeof col.options === "function" ? col.options() : col.options;
+            const curStr = String(curVal ?? "").toUpperCase();
+            const fullOpts = opts.includes(curStr) ? opts : (curStr ? [curStr, ...opts] : opts);
+            return `<td class="p-1.5">
+              <select data-pk="${esc(pkStr)}" data-key="${esc(col.key)}" class="grid-sel ${col.width || "w-32"} bg-white border border-slate-200 focus:border-teal-500 rounded-lg px-2 py-1 text-xs font-bold text-slate-800">
+                ${fullOpts.map(o => `<option value="${esc(o)}" ${o === curStr ? "selected" : ""}>${esc(o)}</option>`).join("")}
+              </select>
+            </td>`;
+          }
+          const inputType = col.type === "number" ? "number" : (col.type === "date" ? "date" : "text");
+          return `<td class="p-1.5">
+            <input type="${inputType}" ${col.step ? `step="${esc(col.step)}"` : ""} data-pk="${esc(pkStr)}" data-key="${esc(col.key)}" data-upper="${col.upper ? "1" : "0"}" value="${esc(curVal ?? "")}" class="grid-inp ${col.width || "w-32"} bg-white border border-slate-200 focus:border-teal-500 rounded-lg px-2 py-1 text-xs font-semibold ${col.upper ? "uppercase" : ""} ${col.type === "number" ? "text-right" : ""} text-slate-900" />
+          </td>`;
+        }).join("");
+
+        const actionCell = cfg.readOnly ? "" : `
+          <td class="p-1.5 text-right sticky right-0 bg-white/95 border-l border-slate-100 space-x-1">
+            <button type="button" data-savepk="${esc(pkStr)}" class="row-save-btn ${isDirty ? "" : "hidden"} px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-extrabold cursor-pointer">Save</button>
+            <button type="button" data-editpk="${esc(pkStr)}" class="row-edit-btn px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800 text-[10px] font-bold cursor-pointer">Edit</button>
+            ${cfg.allowDelete ? `<button type="button" data-delpk="${esc(pkStr)}" class="row-del-btn px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold cursor-pointer">Del</button>` : ""}
+          </td>`;
+
+        return `<tr data-pk="${esc(pkStr)}" class="${isDirty ? "bg-amber-50/70" : "hover:bg-slate-50"}"><td class="p-1.5 text-center"><input type="checkbox" data-rowpk="${esc(pkStr)}" class="row-select-chk w-4 h-4 rounded border-slate-300 text-teal-600 cursor-pointer" ${selected ? "checked" : ""} /></td>${cells}${actionCell}</tr>`;
+      }).join("");
+      updateBulkActionBar();
+    }
+
+    function wireGridEventDelegation() {
+      const tbody = $("tBody");
+      if (!tbody) return;
+
+      tbody.addEventListener("input", e => {
+        const inp = e.target.closest(".grid-inp");
+        if (!inp) return;
+        const v = inp.type === "number"
+          ? (inp.value === "" ? 0 : Number(inp.value))
+          : (inp.dataset.upper === "1" ? inp.value.toUpperCase() : inp.value);
+        markCellDirty(inp.dataset.pk, inp.dataset.key, v);
+      });
+
+      tbody.addEventListener("change", e => {
+        const sel = e.target.closest(".grid-sel");
+        if (sel) { markCellDirty(sel.dataset.pk, sel.dataset.key, sel.value); return; }
+        const chk = e.target.closest(".grid-chk");
+        if (chk) { markCellDirty(chk.dataset.pk, chk.dataset.key, chk.checked); }
+      });
+
+      tbody.addEventListener("click", e => {
+        const rowChk = e.target.closest(".row-select-chk");
+        if (rowChk) {
+          const pkStr = rowChk.dataset.rowpk;
+          if (state.selectedPks.has(pkStr)) state.selectedPks.delete(pkStr);
+          else state.selectedPks.add(pkStr);
+          renderEditableGrid();
+          updateBulkActionBar();
+          return;
+        }
+
+        const saveBtn = e.target.closest(".row-save-btn");
+        if (saveBtn) { saveSingleDirtyRow(saveBtn.dataset.savepk); return; }
+
+        const editBtn = e.target.closest(".row-edit-btn, .tree-badge-btn");
+        if (editBtn) { openFullRowModal("EDIT", editBtn.dataset.editpk); return; }
+
+        const delBtn = e.target.closest(".row-del-btn");
+        if (delBtn) {
+          const pkStr = delBtn.dataset.delpk;
+          if (state.armedDeletePk !== pkStr) {
+            state.armedDeletePk = pkStr;
+            delBtn.textContent = "Confirm?";
+            delBtn.className = "row-del-btn px-2 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-extrabold cursor-pointer";
+            setTimeout(() => { if (state.armedDeletePk === pkStr) { state.armedDeletePk = ""; renderEditableGrid(); } }, 3500);
+            return;
+          }
+          deleteSingleRow(pkStr);
+        }
+      });
+    }
+
+    async function saveSingleDirtyRow(pkStr) {
+      const cfg = getVisibleTableSchemas()[state.activeTableKey];
+      const patch = state.dirtyMap[pkStr];
+      if (!cfg || !patch) return;
+
+      try {
+        if (state.activeTableKey === "pos_users") {
+          const localRow = state.rows.find(r => String(r[cfg.pk]) === pkStr) || {};
+          const merged = { ...localRow, ...patch };
+          const mods = parseAllowedModules(merged.allowed_modules);
+          try {
+            await sbFetch("rpc/admin_save_user", {
+              method: "POST",
+              body: {
+                p_admin_pin: state.activeUser?.pin || "",
+                p_id: Number(pkStr),
+                p_name: String(merged.name || "").toUpperCase(),
+                p_pin: String(merged.pin || "").trim(),
+                p_role: String(merged.role || "STAFF").toUpperCase(),
+                p_branch: String(merged.branch || "ALL").toUpperCase(),
+                p_is_active: Boolean(merged.is_active),
+                p_allowed_modules: mods
+              }
+            });
+          } catch (rpcErr) {
+            // Fallback: direct SQL update if RPC function doesn't exist
+            await sbFetch(`pos_users?id=eq.${encodeURIComponent(pkStr)}`, {
+              method: "PATCH",
+              headers: { "Prefer": "return=minimal" },
+              body: {
+                name: String(merged.name || "").toUpperCase(),
+                pin: String(merged.pin || "").trim(),
+                role: String(merged.role || "STAFF").toUpperCase(),
+                branch: String(merged.branch || "ALL").toUpperCase(),
+                is_active: Boolean(merged.is_active),
+                allowed_modules: mods
+              }
+            });
+          }
+        } else {
+          if (state.activeTableKey === "purchase_orders") {
+            const localRow = state.rows.find(r => String(r[cfg.pk]) === pkStr) || {};
+            const merged = { ...localRow, ...patch };
+            const qty = Math.max(0, Number(merged.qty) || 0);
+            const served = Math.min(Math.max(0, Number(merged.served_qty) || 0), qty);
+            const cost = Math.max(0, Number(merged.unit_cost) || 0);
+            const bal = Math.max(0, qty - served);
+            patch.bal_qty = bal;
+            patch.total_amt = round2(qty * cost);
+            patch.served_amt = round2(served * cost);
+            patch.bal_amt = round2(bal * cost);
+            if (!patch.status) {
+              patch.status = bal <= 0 && served > 0 ? "FULLY SERVED" : (served > 0 ? "PARTIALLY SERVED" : "UNSERVED");
+            }
+          }
+          await sbFetch(`${state.activeTableKey}?${cfg.pk}=eq.${encodeURIComponent(pkStr)}`, {
+            method: "PATCH",
+            headers: { "Prefer": "return=minimal" },
+            body: patch
+          });
+        }
+        const localRow = state.rows.find(r => String(r[cfg.pk]) === pkStr);
+        if (localRow) Object.assign(localRow, patch);
+        delete state.dirtyMap[pkStr];
+        updateSaveAllDirtyBtn();
+        renderEditableGrid();
+        await refreshLookupLists();
+        toast(`✅ Saved changes to ${state.activeTableKey}!`);
+      } catch (err) {
+        toast("Save failed: " + (err.message || "SQL Error"));
+      }
+    }
+
+    async function saveAllDirtyRows() {
+      const pks = Object.keys(state.dirtyMap);
+      if (!pks.length) return;
+      for (const pk of pks) {
+        await saveSingleDirtyRow(pk);
+      }
+    }
+
+    async function deleteSingleRow(pkStr) {
+      const cfg = getVisibleTableSchemas()[state.activeTableKey];
+      if (!cfg) return;
+      try {
+        if (state.activeTableKey === "pos_users") {
+          try {
+            await sbFetch("rpc/admin_delete_user", {
+              method: "POST",
+              body: { p_admin_pin: state.activeUser?.pin || "", p_id: Number(pkStr) }
+            });
+          } catch (rpcErr) {
+            // Fallback: direct SQL delete if RPC function doesn't exist
+            await sbFetch(`pos_users?id=eq.${encodeURIComponent(pkStr)}`, { method: "DELETE" });
+          }
+        } else {
+          await sbFetch(`${state.activeTableKey}?${cfg.pk}=eq.${encodeURIComponent(pkStr)}`, { method: "DELETE" });
+        }
+        state.rows = state.rows.filter(r => String(r[cfg.pk]) !== pkStr);
+        delete state.dirtyMap[pkStr];
+        state.armedDeletePk = "";
+        updateSaveAllDirtyBtn();
+        renderEditableGrid();
+        await refreshLookupLists();
+        toast(`Deleted record from ${state.activeTableKey}.`);
+      } catch (err) {
+        toast("Delete failed: " + (err.message || "SQL Error"));
+      }
+    }
+
+    // =========================================================================
+    // FULL-ROW ADD / EDIT MODAL (WITH INTERACTIVE ACCESS CONTROL TREE)
+    // =========================================================================
+    function renderAccessControlTreeEditor(currentMods) {
+      const mods = parseAllowedModules(currentMods);
+      const isAll = mods.includes("ALL");
+      const activeSet = new Set(isAll ? ALL_TREE_PERMISSION_KEYS : mods);
+
+      return `<div class="sm:col-span-2 rounded-2xl border-2 border-indigo-200 bg-indigo-50/40 p-3.5 space-y-3" id="accessTreeEditorWrap">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 pb-2">
+          <div>
+            <div class="text-xs font-extrabold text-indigo-950">🌳 Module &amp; Sub-Feature Access Control Tree</div>
+            <p class="text-[11px] text-indigo-800">Uncheck "ALL (Full Access)" to restrict this user to specific modules, tabs, or Stock Transfer approval rights.</p>
+          </div>
+          <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer select-none shadow-2xs">
+            <input id="chkTreeAll" type="checkbox" ${isAll ? "checked" : ""} class="w-4 h-4 rounded border-white/40 text-emerald-900" />
+            <span>ALL (Full Access)</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          ${ACCESS_TREE_MODULES.map(mod => {
+            const allChecked = mod.items.every(i => activeSet.has(i.key));
+            return `<div class="rounded-xl border border-slate-200 bg-white p-2.5 space-y-1.5">
+              <label class="flex items-center gap-2 font-extrabold text-xs text-slate-900 border-b border-slate-100 pb-1.5 cursor-pointer select-none">
+                <input type="checkbox" data-treemod="${esc(mod.id)}" ${allChecked ? "checked" : ""} class="tree-mod-chk w-4 h-4 rounded border-slate-300 text-indigo-600" />
+                <span>${esc(mod.label)}</span>
+              </label>
+              <div class="pl-5 space-y-1">
+                ${mod.items.map(item => `
+                  <label class="flex items-center gap-2 text-[11px] font-medium text-slate-700 hover:text-slate-950 cursor-pointer select-none">
+                    <input type="checkbox" data-treekey="${esc(item.key)}" data-parentmod="${esc(mod.id)}" ${activeSet.has(item.key) ? "checked" : ""} class="tree-item-chk w-3.5 h-3.5 rounded border-slate-300 text-teal-600" />
+                    <span>${esc(item.label)}</span>
+                  </label>`).join("")}
+              </div>
+            </div>`;
+          }).join("")}
+        </div>
+      </div>`;
+    }
+
+    function wireAccessTreeEvents() {
+      const wrap = $("accessTreeEditorWrap");
+      if (!wrap) return;
+      const chkAll = $("chkTreeAll");
+      const modChks = [...wrap.querySelectorAll(".tree-mod-chk")];
+      const itemChks = [...wrap.querySelectorAll(".tree-item-chk")];
+
+      const syncParentStates = () => {
+        modChks.forEach(mc => {
+          const children = itemChks.filter(ic => ic.dataset.parentmod === mc.dataset.treemod);
+          mc.checked = children.length > 0 && children.every(c => c.checked);
+        });
+        chkAll.checked = itemChks.every(ic => ic.checked);
+      };
+
+      chkAll.addEventListener("change", () => {
+        itemChks.forEach(ic => { ic.checked = chkAll.checked; });
+        modChks.forEach(mc => { mc.checked = chkAll.checked; });
+      });
+
+      modChks.forEach(mc => {
+        mc.addEventListener("change", () => {
+          itemChks.filter(ic => ic.dataset.parentmod === mc.dataset.treemod).forEach(ic => { ic.checked = mc.checked; });
+          syncParentStates();
+        });
+      });
+
+      itemChks.forEach(ic => {
+        ic.addEventListener("change", syncParentStates);
+      });
+    }
+
+    function readAccessTreeSelections() {
+      const wrap = $("accessTreeEditorWrap");
+      if (!wrap) return ["ALL"];
+      const chkAll = $("chkTreeAll");
+      const itemChks = [...wrap.querySelectorAll(".tree-item-chk")];
+      if (chkAll?.checked || itemChks.every(ic => ic.checked)) return ["ALL"];
+      return itemChks.filter(ic => ic.checked).map(ic => ic.dataset.treekey);
+    }
+
+    function openFullRowModal(mode, pkStr = null) {
+      const cfg = getVisibleTableSchemas()[state.activeTableKey];
+      if (!cfg) return;
+      state.modalMode = mode;
+      state.modalPk = pkStr;
+      $("modalTableBadge").textContent = state.activeTableKey;
+      $("modalTitle").textContent = mode === "CREATE" ? `Add New Record to ${state.activeTableKey}` : `Edit Record (${pkStr})`;
+
+      const existing = mode === "EDIT" ? state.rows.find(r => String(r[cfg.pk]) === String(pkStr)) : null;
+      const dirty = (mode === "EDIT" && state.dirtyMap[pkStr]) ? state.dirtyMap[pkStr] : {};
+
+      $("rowEditorForm").innerHTML = cfg.columns.map(col => {
+        if (col.type === "readonly") return "";
+        const val = existing
+          ? (dirty[col.key] !== undefined ? dirty[col.key] : existing[col.key])
+          : (col.defaultVal ? col.defaultVal() : "");
+
+        if (col.type === "access_tree") {
+          return renderAccessControlTreeEditor(val);
+        }
+
+        if (col.type === "boolean") {
+          return `<div class="flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5">
+            <input id="mfield_${esc(col.key)}" type="checkbox" data-mkey="${esc(col.key)}" ${Boolean(val) ? "checked" : ""} class="w-4 h-4 rounded border-slate-300 text-teal-600" />
+            <label for="mfield_${esc(col.key)}" class="text-xs font-bold text-slate-800 cursor-pointer">${esc(col.label)}</label>
+          </div>`;
+        }
+
+        if (col.type === "select") {
+          const opts = typeof col.options === "function" ? col.options() : col.options;
+          const curStr = String(val ?? "").toUpperCase();
+          const fullOpts = opts.includes(curStr) ? opts : (curStr ? [curStr, ...opts] : opts);
+          return `<div>
+            <label for="mfield_${esc(col.key)}" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">${esc(col.label)}${col.required ? " *" : ""}</label>
+            <select id="mfield_${esc(col.key)}" data-mkey="${esc(col.key)}" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900">
+              ${fullOpts.map(o => `<option value="${esc(o)}" ${o === curStr ? "selected" : ""}>${esc(o)}</option>`).join("")}
+            </select>
+          </div>`;
+        }
+
+        const inputType = col.type === "number" ? "number" : (col.type === "date" ? "date" : "text");
+        return `<div>
+          <label for="mfield_${esc(col.key)}" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">${esc(col.label)}${col.required ? " *" : ""}</label>
+          <input id="mfield_${esc(col.key)}" type="${inputType}" ${col.step ? `step="${esc(col.step)}"` : ""} data-mkey="${esc(col.key)}" value="${esc(val ?? "")}" placeholder="${esc(col.placeholder || "")}" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold ${col.key === "txn_ref" ? "font-mono text-teal-800" : ""} ${col.upper ? "uppercase" : ""} text-slate-900" />
+        </div>`;
+      }).join("");
+
+      wireAccessTreeEvents();
+      $("rowEditorModal").classList.remove("hidden");
+    }
+
+    async function submitRowModal() {
+      const cfg = getVisibleTableSchemas()[state.activeTableKey];
+      if (!cfg) return;
+      const payload = {};
+
+      for (const col of cfg.columns) {
+        if (col.type === "readonly") continue;
+        if (col.type === "access_tree") {
+          payload[col.key] = readAccessTreeSelections();
+          continue;
+        }
+        const el = $("rowEditorForm").querySelector(`[data-mkey="${col.key}"]`);
+        if (!el) continue;
+
+        let val;
+        if (col.type === "boolean") val = el.checked;
+        else if (col.type === "number") val = el.value === "" ? 0 : Number(el.value);
+        else val = col.upper ? el.value.trim().toUpperCase() : el.value.trim();
+
+        if (col.required && (val === "" || val === null || val === undefined)) {
+          toast(`Please enter ${col.label}.`);
+          el.focus();
+          return;
+        }
+        payload[col.key] = val;
+      }
+
+      const btn = $("btnSubmitRowModal");
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+
+      try {
+        if (state.activeTableKey === "pos_users") {
+          await sbFetch("rpc/admin_save_user", {
+            method: "POST",
+            body: {
+              p_admin_pin: state.activeUser?.pin || "",
+              p_id: state.modalMode === "EDIT" ? Number(state.modalPk) : 0,
+              p_name: payload.name,
+              p_pin: payload.pin,
+              p_role: payload.role,
+              p_branch: payload.branch,
+              p_is_active: Boolean(payload.is_active),
+              p_allowed_modules: payload.allowed_modules || ["ALL"]
+            }
+          });
+        } else if (state.modalMode === "CREATE") {
+          if (cfg.pkType === "text") {
+            payload.id = `${cfg.idPrefix || "rec"}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            payload.created_at_ms = Date.now();
+          }
+          if (state.activeTableKey === "dsr_2026") {
+            payload.month = monthFromYmd(payload.sale_date);
+            payload.grouped_model = payload.model;
+            payload.track_mode = payload.imei ? "SERIALIZED" : "NON-SERIALIZED";
+            payload.imei_key = String(payload.imei || "").replace(/[^A-Z0-9]/g, "");
+            payload.encoded_by_uid = `${state.activeUser?.name || "ADMIN"} (ADMIN)`;
+          } else if (state.activeTableKey === "stock_transfers") {
+            payload.imei_key = String(payload.imei || "").replace(/[^A-Z0-9]/g, "");
+            payload.created_by = state.activeUser?.name || "ADMIN";
+          } else if (state.activeTableKey === "physical_counts") {
+            payload.imei_key = String(payload.imei || "").replace(/[^A-Z0-9]/g, "");
+          } else if (state.activeTableKey === "defective_units") {
+            payload.imei_key = String(payload.imei || "").replace(/[^A-Z0-9]/g, "");
+            payload.reported_by = state.activeUser?.name || "ADMIN";
+          } else if (state.activeTableKey === "purchase_orders") {
+            payload.month = monthFromYmd(payload.po_date);
+            const qty = Math.max(0, Number(payload.qty) || 0);
+            const served = Math.max(0, Number(payload.served_qty) || 0);
+            const cost = Math.max(0, Number(payload.unit_cost) || 0);
+            const bal = Math.max(0, qty - served);
+            payload.bal_qty = bal;
+            payload.total_amt = round2(qty * cost);
+            payload.served_amt = round2(served * cost);
+            payload.bal_amt = round2(bal * cost);
+            payload.created_by = state.activeUser?.name || "ADMIN";
+          } else if (state.activeTableKey === "deliveries_received") {
+            payload.month = monthFromYmd(payload.delivery_date);
+            payload.imei_key = String(payload.imei || "").replace(/[^A-Z0-9]/g, "");
+            payload.model = payload.exact_item_code;
+            payload.received_by = state.activeUser?.name || "ADMIN";
+          }
+          await sbFetch(state.activeTableKey, {
+            method: "POST",
+            headers: { "Prefer": "return=minimal" },
+            body: [payload]
+          });
+        } else {
+          if (state.activeTableKey === "purchase_orders") {
+            const qty = Math.max(0, Number(payload.qty) || 0);
+            const served = Math.max(0, Number(payload.served_qty) || 0);
+            const cost = Math.max(0, Number(payload.unit_cost) || 0);
+            const bal = Math.max(0, qty - served);
+            payload.bal_qty = bal;
+            payload.total_amt = round2(qty * cost);
+            payload.served_amt = round2(served * cost);
+            payload.bal_amt = round2(bal * cost);
+          }
+          await sbFetch(`${state.activeTableKey}?${cfg.pk}=eq.${encodeURIComponent(state.modalPk)}`, {
+            method: "PATCH",
+            headers: { "Prefer": "return=minimal" },
+            body: payload
+          });
+        }
+
+        $("rowEditorModal").classList.add("hidden");
+        await refreshLookupLists();
+        await loadActiveTable(false);
+        toast(`✅ Saved record in ${state.activeTableKey}!`);
+      } catch (err) {
+        toast("Save failed: " + (err.message || "SQL Error"));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Save to Supabase";
+      }
+    }
+
+    function updateBulkActionBar() {
+      const count = state.selectedPks.size;
+      const bar = $("bulkActionBar");
+      const countEl = $("bulkSelectedCount");
+      const delBtn = $("bulkDeleteBtn");
+      const applyBtn = $("bulkApplyBtn");
+      const statusSel = $("bulkStatusAction");
+
+      if (!bar) return;
+      if (count === 0) {
+        bar.classList.add("hidden");
+        state.selectedPks.clear();
+      } else {
+        bar.classList.remove("hidden");
+        countEl.textContent = String(count);
+        delBtn.classList.remove("hidden");
+        // Show status change only for tables that have a status column
+        const cfg = getVisibleTableSchemas()[state.activeTableKey];
+        const hasStatusCol = cfg && cfg.columns.some(c => c.key === "status");
+        if (hasStatusCol) {
+          statusSel.classList.remove("hidden");
+          applyBtn.classList.remove("hidden");
+        } else {
+          statusSel.classList.add("hidden");
+          applyBtn.classList.add("hidden");
+        }
+      }
+    }
+
+    async function bulkDeleteSelected() {
+      if (state.selectedPks.size === 0) return;
+      if (!confirm(`Delete ${state.selectedPks.size} selected record(s)?`)) return;
+      const cfg = getVisibleTableSchemas()[state.activeTableKey];
+      if (!cfg) return;
+
+      for (const pk of state.selectedPks) {
+        try {
+          if (state.activeTableKey === "pos_users") {
+            await sbFetch("rpc/admin_delete_user", {
+              method: "POST",
+              body: { p_admin_pin: state.activeUser?.pin || "", p_id: Number(pk) }
+            });
+          } else {
+            await sbFetch(`${state.activeTableKey}?${cfg.pk}=eq.${encodeURIComponent(pk)}`, { method: "DELETE" });
+          }
+        } catch (err) {
+          toast("Bulk delete failed for " + pk + ": " + err.message);
+        }
+      }
+      state.selectedPks.clear();
+      await loadActiveTable(false);
+      updateBulkActionBar();
+      toast(`Deleted ${state.selectedPks.size} record(s).`);
+    }
+
+    async function bulkChangeStatus() {
+      const newStatus = $("bulkStatusAction").value;
+      if (!newStatus || state.selectedPks.size === 0) return;
+      const cfg = getVisibleTableSchemas()[state.activeTableKey];
+      if (!cfg || !cfg.columns.some(c => c.key === "status")) return;
+
+      for (const pk of state.selectedPks) {
+        try {
+          await sbFetch(`${state.activeTableKey}?${cfg.pk}=eq.${encodeURIComponent(pk)}`, {
+            method: "PATCH",
+            headers: { "Prefer": "return=minimal" },
+            body: { status: newStatus }
+          });
+        } catch (err) {
+          toast("Bulk status change failed for " + pk + ": " + err.message);
+        }
+      }
+      state.selectedPks.clear();
+      $("bulkStatusAction").value = "";
+      await loadActiveTable(false);
+      updateBulkActionBar();
+      toast(`Updated ${state.selectedPks.size} record(s) to ${newStatus}.`);
+    }
+
+    function exportActiveTableCsv() {
+      const visible = getFilteredRows();
+      if (!visible.length) { toast("No rows to export."); return; }
+      const keys = Object.keys(visible[0]);
+      const csvCell = v => `"${String((typeof v === "object" && v !== null) ? JSON.stringify(v) : (v ?? "")).replace(/"/g, '""')}"`;
+      const lines = [keys.join(","), ...visible.map(r => keys.map(k => csvCell(r[k])).join(","))];
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Supabase_${state.activeTableKey}_${getManilaTodayStr()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast(`Exported ${visible.length} rows from ${state.activeTableKey}!`);
+    }
+
+    // =========================================================================
+    // DATA BACKUP & RESTORE
+    // =========================================================================
+    const BACKUP_TABLES = [
+      "dsr_2026", "stock_transfers", "physical_counts", "defective_units",
+      "purchase_orders", "deliveries_received", "eod_reports",
+      "pos_users", "pos_item_master", "pos_branches", "pos_mops",
+      "pos_brands", "pos_banks", "pos_terms", "pos_frontliners",
+      "pos_announcements", "pos_portal_links", "site_access_logs"
+    ];
+
+    let backupRestoreData = null;
+
+    async function createFullBackup() {
+      if (!isPrimaryOwner()) { toast("Owner access required for backup."); return; }
+      const btn = $("btnCreateBackup");
+      const status = $("backupStatusText");
+      btn.disabled = true;
+      btn.textContent = "Preparing...";
+      status.classList.remove("hidden");
+
+      try {
+        const backup = {
+          exportedAt: new Date().toISOString(),
+          exportedBy: state.activeUser?.name || "ADMIN",
+          version: "1.0",
+          tables: {}
+        };
+
+        for (const table of BACKUP_TABLES) {
+          try {
+            let rows = [];
+            if (table === "pos_users") {
+              try {
+                const { data } = await sbFetch("rpc/admin_list_users", {
+                  method: "POST",
+                  body: { p_admin_pin: state.activeUser?.pin || "" }
+                });
+                rows = Array.isArray(data) ? data : [];
+              } catch (_) {
+                rows = await sbFetchAllPages(`${table}?select=*&order=id.asc`, 20);
+              }
+            } else {
+              rows = await sbFetchAllPages(`${table}?select=*&order=id.asc`, 20);
+            }
+            backup.tables[table] = rows;
+          } catch (err) {
+            backup.tables[table] = { _error: err.message || "Failed to fetch" };
+          }
+        }
+
+        backupRestoreData = backup;
+
+        // Show preview
+        const tableList = $("backupTableList");
+        const tableNames = Object.keys(backup.tables).filter(t => !backup.tables[t]?._error);
+        tableList.innerHTML = tableNames.map(t => `<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">${t}</span>`).join("");
+        $("backupPreview")?.classList.remove("hidden");
+
+        // Download
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `JCT_Backup_${getManilaTodayStr()}_${Date.now().toString().slice(-6)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        btn.disabled = false;
+        btn.textContent = "Create & Download Backup";
+        status.classList.add("hidden");
+        toast(`Backup created with ${tableNames.length} tables!`);
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "Create & Download Backup";
+        status.classList.add("hidden");
+        toast("Backup failed: " + (err.message || "Unknown error"));
+      }
+    }
+
+    function handleBackupFileSelect(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (!data.tables || typeof data.tables !== "object") {
+            throw new Error("Invalid backup format: missing 'tables' object");
+          }
+          backupRestoreData = data;
+          const tableList = $("restoreTableList");
+          const tableNames = Object.keys(data.tables).filter(t => !data.tables[t]?._error);
+          tableList.innerHTML = tableNames.map(t => `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">${t}</span>`).join("");
+          $("restorePreview")?.classList.remove("hidden");
+          $("btnRestoreBackup")?.classList.remove("hidden");
+          $("backupFileLabel").textContent = file.name;
+          toast(`Backup loaded: ${tableNames.length} tables found.`);
+        } catch (err) {
+          toast("Invalid backup file: " + err.message);
+          backupRestoreData = null;
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    async function restoreFromBackup() {
+      if (!isPrimaryOwner()) { toast("Owner access required for restore."); return; }
+      if (!backupRestoreData) { toast("No backup data loaded."); return; }
+
+      if (!confirm(`Restore ${Object.keys(backupRestoreData.tables).length} tables? This will overwrite existing data.`)) return;
+
+      const btn = $("btnRestoreBackup");
+      btn.disabled = true;
+      btn.textContent = "Restoring...";
+
+      try {
+        let restored = 0;
+        let errors = 0;
+
+        for (const [tableName, rows] of Object.entries(backupRestoreData.tables)) {
+          if (!Array.isArray(rows) || rows.length === 0) continue;
+          if (rows._error) continue;
+
+          for (const row of rows) {
+            try {
+              const pk = getTablePk(tableName);
+              const rowId = row[pk] || row.id;
+              if (!rowId) continue;
+
+              // Try update first, then insert if not found
+              await sbFetch(`${tableName}?${pk}=eq.${encodeURIComponent(rowId)}`, {
+                method: "PATCH",
+                headers: { "Prefer": "return=minimal" },
+                body: row
+              }).catch(async () => {
+                const cleanRow = { ...row };
+                delete cleanRow[pk];
+                await sbFetch(tableName, {
+                  method: "POST",
+                  headers: { "Prefer": "return=minimal" },
+                  body: [cleanRow]
+                });
+              });
+              restored++;
+            } catch (err) {
+              errors++;
+            }
+          }
+        }
+
+        backupRestoreData = null;
+        $("backupRestoreFile").value = "";
+        $("backupFileLabel").textContent = "Choose Backup File";
+        $("restorePreview")?.classList.add("hidden");
+        $("btnRestoreBackup")?.classList.add("hidden");
+
+        btn.disabled = false;
+        btn.textContent = "Restore Backup";
+        await loadActiveTable(false);
+        toast(`Restore complete: ${restored} records restored${errors > 0 ? `, ${errors} errors` : ""}.`);
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "Restore Backup";
+        toast("Restore failed: " + (err.message || "Unknown error"));
+      }
+    }
+
+    function getTablePk(tableName) {
+      const pks = {
+        dsr_2026: "id", stock_transfers: "id", physical_counts: "id", defective_units: "id",
+        purchase_orders: "id", deliveries_received: "id", eod_reports: "id",
+        pos_users: "id", pos_item_master: "id", pos_branches: "id", pos_mops: "id",
+        pos_brands: "id", pos_banks: "id", pos_terms: "id", pos_frontliners: "id",
+        pos_announcements: "id", pos_portal_links: "id", site_access_logs: "id"
+      };
+      return pks[tableName] || "id";
+    }
+
+    // ADMIN AUTHENTICATION & FAST SESSION HANDLERS
+    // =========================================================================
+    function readCachedPinUser(pin) {
+      try {
+        const raw = sessionStorage.getItem(CACHE_PIN_VERIFY_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.pin === pin && parsed.user && (Date.now() - (parsed.verifiedAt || 0)) < 600000) {
+          return parsed.user;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    async function verifyAdminPin(pin) {
+      const clean = String(pin || "").trim();
+      if (!clean) return null;
+      try {
+        const { data } = await sbFetch("rpc/verify_staff_pin", { method: "POST", body: { p_pin: clean } });
+        if (Array.isArray(data) && data.length > 0) {
+          const u = data[0];
+          const userObj = {
+            id: u.id,
+            name: String(u.name || "").trim().toUpperCase(),
+            role: String(u.role || "STAFF").trim().toUpperCase(),
+            branch: String(u.branch || "ALL").trim().toUpperCase(),
+            allowed_modules: parseAllowedModules(u.allowed_modules),
+            pin: clean
+          };
+          try {
+            writeCachedPinUser(clean, userObj);
+          } catch (_) {}
+          return userObj;
+        }
+        return null;
+      } catch (_) {
+        try {
+          const { data } = await sbFetch(`pos_users?select=id,name,pin,role,branch,allowed_modules,is_active&pin=eq.${encodeURIComponent(clean)}&is_active=eq.true&limit=1`);
+          if (Array.isArray(data) && data.length > 0) {
+            const u = data[0];
+            return {
+              id: u.id,
+              name: String(u.name || "").trim().toUpperCase(),
+              role: String(u.role || "STAFF").trim().toUpperCase(),
+              branch: String(u.branch || "ALL").trim().toUpperCase(),
+              allowed_modules: parseAllowedModules(u.allowed_modules),
+              pin: clean
+            };
+          }
+          return null;
+        } catch (err) {
+          if (err.status === 404) {
+            const fb = FALLBACK_STARTER_USERS.find(u => u.pin === clean);
+            return fb || null;
+          }
+          return null;
+        }
+      }
+    }
+
+    async function unlockSystemControlForUser(user) {
+      if (!user) return false;
+      user.allowed_modules = parseAllowedModules(user.allowed_modules);
+      state.activeUser = user;
+
+      if (!canAccessSystemControl()) {
+        $("roleGuardDesc").innerHTML = `Signed in as <strong>${esc(user.name)} (${esc(user.role)})</strong>. System Control is restricted to authorized <strong>ADMIN</strong> accounts.`;
+        $("authGuardOverlay").classList.add("hidden");
+        $("roleGuardOverlay").classList.remove("hidden");
+        return false;
+      }
+
+      const ownerFlag = isPrimaryOwner();
+      $("ownerScopeBadge")?.classList.toggle("hidden", !ownerFlag);
+      if (!ownerFlag) {
+        state.activeTableKey = "pos_users";
+      }
+
+      $("userUidLabel").textContent = `${user.name} • ${user.role}`;
+      $("btnSignOut").classList.remove("hidden");
+      $("authGuardOverlay").classList.add("hidden");
+      $("roleGuardOverlay").classList.add("hidden");
+
+      renderTableDirectory();
+      await Promise.all([refreshLookupLists(), loadActiveTable(false)]);
+      renderTableDirectory();
+      return true;
+    }
+
+    async function initAdminSession() {
+      let saved = null;
+      try {
+        const rawLocal = localStorage.getItem(SESSION_STORAGE_KEY);
+        const rawSess = sessionStorage.getItem(SESSION_STORAGE_KEY);
+        if (rawLocal) saved = JSON.parse(rawLocal);
+        else if (rawSess) saved = JSON.parse(rawSess);
+      } catch (_) {}
+
+      if (saved && saved.pin) {
+        const cachedUser = readCachedPinUser(saved.pin) || (saved.name ? {
+          id: saved.id || null,
+          name: String(saved.name).toUpperCase(),
+          role: String(saved.role || "STAFF").toUpperCase(),
+          branch: String(saved.branch || "ALL").toUpperCase(),
+          allowed_modules: parseAllowedModules(saved.allowed_modules),
+          pin: saved.pin
+        } : null);
+
+        if (cachedUser) {
+          await unlockSystemControlForUser(cachedUser);
+          verifyAdminPin(saved.pin).then(verified => {
+            if (verified) unlockSystemControlForUser(verified);
+            else handleSignOut();
+          }).catch(() => {});
+          return;
+        }
+
+        const verified = await verifyAdminPin(saved.pin);
+        if (verified) {
+          await unlockSystemControlForUser(verified);
+          return;
+        }
+      }
+
+      $("authGuardOverlay").classList.remove("hidden");
+      setTimeout(() => $("inlineAdminPin")?.focus(), 100);
+    }
+
+    async function handleInlineAdminLogin() {
+      const pin = $("inlineAdminPin").value.trim();
+      const errEl = $("inlinePinErr");
+      const btn = $("btnInlineAdminLogin");
+      errEl.classList.add("hidden");
+      if (!pin) {
+        errEl.textContent = "Please enter your ADMIN PIN.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Verifying...";
+      try {
+        const user = await verifyAdminPin(pin);
+        if (!user) {
+          errEl.textContent = "Invalid or inactive PIN.";
+          errEl.classList.remove("hidden");
+          return;
+        }
+        try {
+          localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+            id: user.id,
+            name: user.name,
+            role: user.role,
+            branch: user.branch,
+            allowed_modules: parseAllowedModules(user.allowed_modules),
+            pin: user.pin,
+            verifiedAt: Date.now()
+          }));
+        } catch (_) {}
+        await unlockSystemControlForUser(user);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Unlock System Control";
+      }
+    }
+
+    function handleSignOut() {
+      try {
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+        sessionStorage.removeItem(SESSION_STORAGE_KEY);
+        sessionStorage.removeItem(CACHE_PIN_VERIFY_KEY);
+      } catch (_) {}
+      window.location.href = "./index.html";
+    }
+
+    // =========================================================================
+    // BOOTSTRAP
+    // =========================================================================
+    function initSystemControl() {
+      if (window.__SYS_CONTROL_INIT__) return;
+      window.__SYS_CONTROL_INIT__ = true;
+      refreshIcons();
+      hydrateLookupsFromCache();
+      wireGridEventDelegation();
+
+      $("btnReloadTable").addEventListener("click", () => loadActiveTable(true));
+      $("btnExportCsv").addEventListener("click", exportActiveTableCsv);
+      $("btnSignOut").addEventListener("click", handleSignOut);
+
+      // Bulk actions
+      $("bulkDeleteBtn").addEventListener("click", bulkDeleteSelected);
+      $("bulkApplyBtn").addEventListener("click", bulkChangeStatus);
+
+      // Backup & Restore
+      $("btnBackupRestore").addEventListener("click", () => {
+        $("backupRestoreModal")?.classList.remove("hidden");
+        refreshIcons();
+      });
+      $("btnCloseBackupRestore").addEventListener("click", () => {
+        $("backupRestoreModal")?.classList.add("hidden");
+      });
+      $("btnCreateBackup").addEventListener("click", createFullBackup);
+      $("btnPickBackupFile").addEventListener("click", () => $("backupRestoreFile")?.click());
+      $("backupRestoreFile").addEventListener("change", handleBackupFileSelect);
+      $("btnRestoreBackup").addEventListener("click", restoreFromBackup);
+      $("btnCancelBackupRestore").addEventListener("click", () => {
+        $("backupRestoreModal")?.classList.add("hidden");
+      });
+
+      $("btnOpenNewRow").addEventListener("click", () => openFullRowModal("CREATE", null));
+      $("btnSaveAllDirty").addEventListener("click", saveAllDirtyRows);
+
+      $("inTableSearch").addEventListener("input", debounce(e => {
+        state.searchQuery = e.target.value;
+        renderEditableGrid();
+      }, 150));
+
+      $("selExtraFilter").addEventListener("change", e => {
+        state.extraFilter = e.target.value;
+        renderEditableGrid();
+      });
+
+      $("btnCloseRowModal").addEventListener("click", () => $("rowEditorModal").classList.add("hidden"));
+      $("btnCancelRowModal").addEventListener("click", () => $("rowEditorModal").classList.add("hidden"));
+      $("btnSubmitRowModal").addEventListener("click", submitRowModal);
+
+      $("btnInlineAdminLogin").addEventListener("click", handleInlineAdminLogin);
+      $("inlineAdminPin").addEventListener("keydown", e => {
+        if (e.key === "Enter") { e.preventDefault(); handleInlineAdminLogin(); }
+      });
+
+      renderTableDirectory();
+      initAdminSession();
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initSystemControl);
+    } else {
+      initSystemControl();
+    }
+  </script>
+</body>
+</html>
