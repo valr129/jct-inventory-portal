@@ -1,0 +1,8 @@
+body { font-family: 'Inter', sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 0.9s linear infinite; }
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { color: #4f46e5; }
+    .sort-ind { display: inline-block; margin-left: 3px; font-size: 9px; opacity: 0.55; }

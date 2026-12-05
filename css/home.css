@@ -1,0 +1,10 @@
+body { font-family: 'Inter', sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 0.9s linear infinite; }
+    .cockpit-bg {
+      background: radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.22), transparent 36%),
+                  radial-gradient(circle at 88% 18%, rgba(99, 102, 241, 0.24), transparent 38%),
+                  linear-gradient(135deg, #020617 0%, #0f172a 55%, #0b1f2a 100%);
+    }
