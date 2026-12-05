@@ -57,10 +57,11 @@ create unique index if not exists pos_users_pin_unique on public.pos_users (pin)
 -- ----------------------------------------------------------------------------
 -- 3. Seed the three default accounts (skips any PIN that already exists)
 -- ----------------------------------------------------------------------------
-insert into public.pos_users (name, pin, role, branch, allowed_modules, is_active)
+insert into public.pos_users (name, pin, pin_hash, role, branch, allowed_modules, is_active)
 select
   v.name,
   v.pin,
+  crypt(v.pin, gen_salt('bf')) as pin_hash,
   v.role::public.pos_role_enum,
   v.branch,
   v.allowed_modules,
@@ -82,23 +83,27 @@ where not exists (
 drop function if exists public.verify_staff_pin(text);
 
 create function public.verify_staff_pin(p_pin text)
-returns table (
-  id              bigint,
-  name            text,
-  role            text,
-  branch          text,
-  allowed_modules jsonb
-)
-language sql
+returns table (id bigint, name text, role text, branch text, allowed_modules jsonb)
+language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_clean text := trim(coalesce(p_pin, ''));
+begin
+  if v_clean = '' then return; end if;
+
+  -- find candidate by matching bcrypt hash
   select u.id, u.name, u.role::text, u.branch, u.allowed_modules
+  into strict result
   from public.pos_users u
-  where u.pin = p_pin
+  where u.pin_hash is not null
+    and u.pin_hash = crypt(v_clean, u.pin_hash)
     and u.is_active = true
   limit 1;
-$$;
+end $$;
+
+grant execute on function public.verify_staff_pin(text) to anon, authenticated;
 
 
 -- ----------------------------------------------------------------------------

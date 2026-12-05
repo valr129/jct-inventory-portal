@@ -413,6 +413,7 @@ function writeCachedPinUser(pin, user) {
 async function verifyPin(pin) {
   const clean = String(pin || "").trim();
   if (!clean) return { ok: false, error: "Please enter your PIN." };
+  if (!/^\d{6,}$/.test(clean)) return { ok: false, error: "PIN must be at least 6 numeric digits." };
 
   if (pinLockoutIsActive()) {
     return { ok: false, error: `Too many failed attempts. Try again in ${pinLockoutMinutesLeft()} minute(s).` };
