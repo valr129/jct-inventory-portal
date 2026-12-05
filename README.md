@@ -13,47 +13,60 @@ titanium-portal-2026/
 ├── po.html              # Module 3: Purchase Order (PO ledger, deliveries, cross-check)
 ├── pos.html             # Module 4: POS (reservation → AR → SI → sales return)
 ├── system-control.html  # Module 5: System Control (18-table Supabase editor)
+├── css/                 # One stylesheet per module
+├── js/                  # One app script per module (+ home-pin-reset.js)
 ├── jct-shared.js        # Shared utilities (auth, Supabase client, access control)
 ├── jct-config.js        # Auto-generated config (from env vars at build time)
-├── _headers             # Netlify security headers (CSP, CORS, etc.)
+├── vendor/              # Locally hosted libraries (Tailwind, Lucide, Chart, XLSX, PDF)
+├── supabase/            # SQL setup scripts (users/RPCs, dsr table, PIN reset)
+├── _headers             # Cloudflare Pages security headers (CSP, etc.)
+├── _redirects           # Cloudflare Pages SPA fallback
 ├── robots.txt           # Disallow all (internal portal)
-├── netlify.toml         # Netlify deployment config
-├── vercel.json          # Vercel deployment config (alternative)
+├── wrangler.toml        # Cloudflare Pages project config
+├── deploy.bat           # One-click deploy: commit + push + publish
 ├── build.js             # Build script to inject env vars
 ├── .env.example         # Environment variable template
 └── README.md            # This file
 ```
 
-## 🚀 Quick Deploy
+Only the portal files (`*.html`, `css/`, `js/`, `vendor/`, `jct-*.js`,
+`_headers`, `_redirects`, `robots.txt`) are published. `deploy.bat` stages
+those into a temp folder and uploads just that, so `README.md`, `build.js`,
+`deploy.bat`, `.env.example`, `supabase/` and config files stay off the web.
 
-### Option A: Cloudflare Pages (Recommended)
+## 🚀 Deploy
 
-1. Push this folder to a GitHub repository
-2. Cloudflare Dashboard → **Pages → Create a project** → Connect your GitHub repo
-3. **Build settings:**
-   - Build command: leave empty (static site, no build step)
-   - Build output directory: `.` (root folder)
-4. Add environment variables: **Pages → Your Project → Settings → Environment variables** → Add:
-   - `SUPABASE_URL` = your Supabase project URL
-   - `SUPABASE_KEY` = your Supabase anon/public key
-   - `LOGISTICS_API_URL` = your Google Apps Script webhook URL
-5. Deploy! Cloudflare automatically reads `_headers` for security headers and `_redirects` for SPA fallback.
+### One click (normal workflow)
 
-### Option B: Netlify
+Double-click **`deploy.bat`**. It:
 
-1. Push this folder to a GitHub repository
-2. Connect the repo to Netlify
-3. In Netlify dashboard: **Site settings → Environment variables**, add:
-   - `SUPABASE_URL` = your Supabase project URL
-   - `SUPABASE_KEY` = your Supabase anon/public key
-   - `LOGISTICS_API_URL` = your Google Apps Script webhook URL
-4. Deploy! Netlify reads `_headers` automatically for security headers.
+1. commits every change and pushes to GitHub
+2. stages only the public portal files
+3. publishes to Cloudflare Pages project `jct-portal`
 
-### Option C: Vercel
+Then hard-refresh the browser with **Ctrl + Shift + R**.
 
-1. Push to GitHub, connect to Vercel
-2. Add the same 3 environment variables in **Project settings → Environment Variables**
-3. Deploy! `vercel.json` handles routing and headers.
+### Manual (if you prefer the terminal)
+
+```bash
+git add -A && git commit -m "Update JCT Portal" && git push origin main
+npx wrangler pages deploy . --project-name jct-portal --branch main --commit-dirty=true
+```
+
+The manual command uploads the whole repo root, including `README.md`,
+`deploy.bat`, `.env.example` and `supabase/`. Use `deploy.bat` if you want
+those kept off the public site.
+
+### Git-connected alternative
+
+1. Push this folder to GitHub
+2. Cloudflare Dashboard → **Pages → Create a project** → connect the repo
+3. Build command: leave empty; output directory: `.`
+4. Add environment variables: `SUPABASE_URL`, `SUPABASE_KEY`, `LOGISTICS_API_URL`
+
+A Git-connected project publishes the whole output directory, so the dev
+files above would become publicly downloadable. The one-click `deploy.bat`
+path avoids that.
 
 ### Option D: Local Testing
 
@@ -166,7 +179,7 @@ window.JCT_CONFIG = { ACTIVE_YEAR: 2027 };
 ## 🛡️ Security Notes
 
 - Supabase anon key is exposed client-side — Row Level Security (RLS) is the server-side backstop
-- CSP allows `unsafe-inline`/`unsafe-eval` (required for Tailwind CDN runtime)
+- CSP allows `unsafe-inline`/`unsafe-eval` (required by the Tailwind runtime)
 - PIN verification has brute-force lockout (5 failed attempts = 15 min lockout)
 - All pages use `noindex, nofollow` robots meta tag
 - Portal is designed for internal network use only
