@@ -508,9 +508,9 @@
     // =========================================================================
     const CURRENT_PAGE_NAME = "Purchase Order Module";
     const CACHE_LOGISTICS_KEY = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.CACHE_LOGISTICS_KEY) || "JCT_CACHE_LOGISTICS_2026";
-    const CACHE_PO_SNAP_KEY = "JCT_CACHE_PO_SNAP_2026";
+    const CACHE_PO_SNAP_KEY = "JCT_CACHE_PO_SNAP_" + (window.JCT_YEAR || new Date().getFullYear());
 
-    const MONTHS = ["Jan '26","Feb '26","Mar '26","Apr '26","May '26","Jun '26","Jul '26","Aug '26","Sep '26","Oct '26","Nov '26","Dec '26"];
+    const MONTHS = monthLabels(window.JCT_YEAR || new Date().getFullYear());
     const FALLBACK_BRANCHES = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.BRANCHES) || ["SES MEGA","SES GC","AYALA","SES CALOOCAN","TMEI MEGA","TMEI GC","ONLINE","SPS SAN PEDRO"];
 
     const state = {
@@ -1037,7 +1037,7 @@
     // FILTERS & RENDERERS
     // =========================================================================
     function populateDropdowns() {
-      $("fMonth").innerHTML = `<option value="ALL">All Months (2026)</option>` + MONTHS.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+      $("fMonth").innerHTML = `<option value="ALL">All Months (${window.JCT_YEAR || new Date().getFullYear()})</option>` + MONTHS.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
       $("fMonth").value = state.month;
 
       const supSet = new Set();

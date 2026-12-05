@@ -648,8 +648,8 @@
     // =========================================================================
     const CURRENT_PAGE_NAME = "Home Command Hub";
     const CACHE_LOGISTICS_KEY = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.CACHE_LOGISTICS_KEY) || "JCT_CACHE_LOGISTICS_2026";
-    const CACHE_HOME_SNAP_KEY = "JCT_CACHE_HOME_SNAP_2026";
-    const LOCAL_LINKS_FALLBACK_KEY = "JCT_PORTAL_LINKS_5MOD_2026";
+    const CACHE_HOME_SNAP_KEY = "JCT_CACHE_HOME_SNAP_" + (window.JCT_YEAR || new Date().getFullYear());
+    const LOCAL_LINKS_FALLBACK_KEY = "JCT_PORTAL_LINKS_5MOD_" + (window.JCT_YEAR || new Date().getFullYear());
 
     const BUILTIN_MODULE_URLS = {
       app_overview: "./overview.html",
@@ -1165,7 +1165,9 @@
 
     async function loadSalesAndInventoryAdjustments() {
       try {
-        const rows = await sbFetchAllPages("dsr_2026?select=sale_date,month,branch,brand,model,grouped_model,qty,tender_amount,imei,imei_key,si,fl,track_mode,doc_type,status&status=neq.VOIDED&order=sale_date.asc,created_at_ms.asc", 50);
+        await window.jctYearReady;
+        const DSR_TABLE = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr_2026";
+        const rows = await sbFetchAllPages(DSR_TABLE + "?select=sale_date,month,branch,brand,model,grouped_model,qty,tender_amount,imei,imei_key,si,fl,track_mode,doc_type,status&status=neq.VOIDED&order=sale_date.asc,created_at_ms.asc", 50);
         state.salesRows = rows.map(r => {
           const qty = r.qty !== null && r.qty !== undefined && r.qty !== "" ? Number(r.qty) : 1;
           const track = String(r.track_mode || "").toUpperCase();

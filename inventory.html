@@ -754,7 +754,7 @@
     // =========================================================================
     const CURRENT_PAGE_NAME = "Inventory Module";
     const CACHE_LOGISTICS_KEY = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.CACHE_LOGISTICS_KEY) || "JCT_CACHE_LOGISTICS_2026";
-    const CACHE_INV_SNAP_KEY = "JCT_CACHE_INV_SNAP_2026";
+    const CACHE_INV_SNAP_KEY = "JCT_CACHE_INV_SNAP_" + (window.JCT_YEAR || new Date().getFullYear());
 
     const TAB_PERM_MAP = {
       soh:       ["inv_soh"],
@@ -1164,8 +1164,10 @@
     }
 
     async function loadSupabaseTables() {
+      await window.jctYearReady;
+      const DSR_TABLE = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr_2026";
       const [salesRaw, trRaw, pcRaw, defRaw, sbDrRaw, imRaw] = await Promise.all([
-        sbFetchAllPages("dsr_2026?select=sale_date,branch,brand,model,grouped_model,qty,imei,imei_key,track_mode,doc_type,status&status=neq.VOIDED&order=sale_date.asc,created_at_ms.asc", 50).catch(() => []),
+        sbFetchAllPages(DSR_TABLE + "?select=sale_date,branch,brand,model,grouped_model,qty,imei,imei_key,track_mode,doc_type,status&status=neq.VOIDED&order=sale_date.asc,created_at_ms.asc", 50).catch(() => []),
         sbFetchAllPages("stock_transfers?select=*&order=transfer_date.asc,created_at_ms.asc", 20).catch(() => []),
         sbFetchAllPages("physical_counts?select=*&order=count_date.desc,created_at_ms.desc", 20).catch(() => []),
         sbFetchAllPages("defective_units?select=*&order=reported_date.desc,created_at_ms.desc", 10).catch(() => []),
@@ -1910,7 +1912,7 @@
         hint.textContent = `✅ Verified IMEI at ${info.branch} • ${info.code} (${info.grouped})`;
       } else {
         hint.className = "mt-1 text-[11px] font-bold text-amber-700";
-        hint.textContent = "⚠️ IMEI not found in 2026 Deliveries — verify digits and Exact Item Code.";
+        hint.textContent = `⚠️ IMEI not found in ${window.JCT_YEAR || new Date().getFullYear()} Deliveries — verify digits and Exact Item Code.`;
       }
     }
 

@@ -593,7 +593,7 @@
       <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 flex-wrap">
-            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Live Supabase POS Ledger (<code class="font-mono text-xs text-emerald-700">dsr_2026</code>)</h2>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Live Supabase POS Ledger (<code id="posLedgerTable" class="font-mono text-xs text-emerald-700">dsr_2026</code>)</h2>
             <span id="ledgerCountBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">0 rows</span>
             <span id="ledgerLockPill" class="hidden px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">🔒 Store Locked</span>
           </div>
@@ -813,12 +813,17 @@
     // =========================================================================
     // CONFIG — MODULE 4: POS (SPEED UPGRADE + SMART SALES RETURN & DEFECTIVE)
     // =========================================================================
-    const SUPABASE_TABLE = "dsr_2026";
+    let SUPABASE_TABLE = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr_2026";
+    if (window.jctYearReady) window.jctYearReady.then(t => {
+      SUPABASE_TABLE = t;
+      const lbl = document.getElementById("posLedgerTable");
+      if (lbl) lbl.textContent = t;
+    }).catch(() => {});
     const CURRENT_PAGE_NAME = "POS Module";
-    const CACHE_POS_SNAP_KEY = "JCT_CACHE_POS_SNAP_2026";
-    const CACHE_POS_CATALOG_KEY = "JCT_CACHE_POS_CATALOG_2026";
+    const CACHE_POS_SNAP_KEY = "JCT_CACHE_POS_SNAP_" + (window.JCT_YEAR || new Date().getFullYear());
+    const CACHE_POS_CATALOG_KEY = "JCT_CACHE_POS_CATALOG_" + (window.JCT_YEAR || new Date().getFullYear());
 
-    const MONTHS = ["Jan '26","Feb '26","Mar '26","Apr '26","May '26","Jun '26","Jul '26","Aug '26","Sep '26","Oct '26","Nov '26","Dec '26"];
+    const MONTHS = monthLabels(window.JCT_YEAR || new Date().getFullYear());
     const FALLBACK_MOPS = [
       { name: "CASH", requiresDetails: false },
       { name: "CREDIT CARD", requiresDetails: true },
@@ -1414,7 +1419,7 @@
 
       if (!key) {
         banner.className = "mt-1.5 text-[11px] font-semibold text-slate-500";
-        banner.textContent = "Scan or type IMEI/Serial to auto-fill from 2026 Delivery records.";
+        banner.textContent = `Scan or type IMEI/Serial to auto-fill from ${window.JCT_YEAR || new Date().getFullYear()} Delivery records.`;
         return;
       }
 
@@ -1444,10 +1449,10 @@
         recalculateLineTotals();
 
         banner.className = "mt-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800";
-        banner.textContent = `✅ Matched 2026 DR#${match.drNo || "—"} (${match.branch}) → ${match.exactCode} • ${match.grouped}`;
+        banner.textContent = `✅ Matched ${window.JCT_YEAR || new Date().getFullYear()} DR#${match.drNo || "—"} (${match.branch}) → ${match.exactCode} • ${match.grouped}`;
       } else {
         banner.className = "mt-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800";
-        banner.textContent = `⚠️ UNMATCHED IMEI (Not in 2026 Delivery). Verify digits or pick Exact Item Code below.`;
+        banner.textContent = `⚠️ UNMATCHED IMEI (Not in ${window.JCT_YEAR || new Date().getFullYear()} Delivery). Verify digits or pick Exact Item Code below.`;
       }
     }
 
@@ -2975,7 +2980,7 @@
       const currMonth = monthFromYmd(today);
       $("inDate").value = today;
       $("autoMonthBadge").textContent = currMonth;
-      $("fMonth").innerHTML = `<option value="ALL">All Months (2026)</option>` + MONTHS.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+      $("fMonth").innerHTML = `<option value="ALL">All Months (${window.JCT_YEAR || new Date().getFullYear()})</option>` + MONTHS.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
       $("fMonth").value = currMonth; state.filterMonth = currMonth;
 
       state.payments = [createDefaultPayment(0)];

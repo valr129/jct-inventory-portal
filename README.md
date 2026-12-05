@@ -117,6 +117,26 @@ That single script:
 - guards user management so only an active **ADMIN** PIN can add/edit/delete
 - prevents deactivating the last active admin
 
+### Year rollover (run once per year)
+
+The POS ledger table is year-based (`dsr_2026`, `dsr_2027`, ...). The portal
+picks the current year automatically and falls back to the previous ledger if
+the new table does not exist yet.
+
+1. Supabase Dashboard → **SQL Editor** → **New query**
+2. Paste the whole of [`supabase/02_rollover_year.sql`](supabase/02_rollover_year.sql)
+3. **Run**
+
+It creates `dsr_<current year>` by cloning the previous year's table structure
+(no rows copied), grants the same access, and is safe to re-run.
+
+To pin the portal to a specific year without waiting for January, set it in
+`jct-config.js`:
+
+```js
+window.JCT_CONFIG = { ACTIVE_YEAR: 2027 };
+```
+
 ### Tables
 
 `dsr_2026`, `stock_transfers`, `physical_counts`, `defective_units`,

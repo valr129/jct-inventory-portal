@@ -29,8 +29,45 @@ const PIN_MAX_ATTEMPTS = 5;
 const PIN_LOCKOUT_MINUTES = 15;
 
 // ---- Namespaced shared defaults (avoids top-level const collisions across HTML modules) ----
+// ---- Active year + POS ledger table (rolls over automatically each January) ----
+// Override without code changes by setting ACTIVE_YEAR in jct-config.js.
+const JCT_ACTIVE_YEAR = (() => {
+  const forced = Number(window.JCT_CONFIG && window.JCT_CONFIG.ACTIVE_YEAR);
+  if (Number.isFinite(forced) && forced >= 2000 && forced <= 2100) return forced;
+  return new Date().getFullYear();
+})();
+const JCT_DSR_FALLBACK = "dsr_2026";
+
+window.JCT_YEAR = JCT_ACTIVE_YEAR;
+window.JCT_DSR_FALLBACK = JCT_DSR_FALLBACK;
+window.JCT_DSR_TABLE = "dsr_" + JCT_ACTIVE_YEAR;
+
+// Probe the new year's table once. If it has not been created yet, keep using
+// the 2026 ledger so the portal never breaks on January 1st.
+window.jctYearReady = (async () => {
+  const wanted = window.JCT_DSR_TABLE;
+  if (wanted === JCT_DSR_FALLBACK) return wanted;
+  try {
+    const res = await fetch(
+      SUPABASE_URL + "/rest/v1/" + wanted + "?select=id&limit=1",
+      { headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY } }
+    );
+    if (!res.ok && res.status !== 206) window.JCT_DSR_TABLE = JCT_DSR_FALLBACK;
+  } catch (_) {
+    window.JCT_DSR_TABLE = JCT_DSR_FALLBACK;
+  }
+  return window.JCT_DSR_TABLE;
+})();
+
+// Keep the visible year in page titles in sync with the active year.
+document.addEventListener("DOMContentLoaded", () => {
+  try {
+    document.title = document.title.replace(/\b2026\b/g, String(window.JCT_YEAR));
+  } catch (_) {}
+});
+
 window.JCT_DEFAULTS = {
-  CACHE_LOGISTICS_KEY: "JCT_CACHE_LOGISTICS_2026",
+  CACHE_LOGISTICS_KEY: "JCT_CACHE_LOGISTICS_" + JCT_ACTIVE_YEAR,
   BRANCHES: ["SES MEGA", "SES GC", "AYALA", "SES CALOOCAN", "TMEI MEGA", "TMEI GC", "ONLINE", "SPS SAN PEDRO"],
   MOPS: ["CASH", "CREDIT CARD", "DEBIT CARD", "GCASH", "MAYA", "QRPH", "HOME CREDIT", "SALMON / BILLEASE", "BANK TRANSFER", "CHECK / VOUCHER", "FREEBIE / 0 TENDER"],
   BRANDS: ["SAMSUNG CLPHONES", "SAMSUNG TABLETS", "SAMSUNG WEARABLES", "SAMSUNG ACCS", "SAMSUNG CARE+", "PRE-ORDER", "MULTI-BRAND", "FREEBIE / FOC", "COLLECTION / AR"]
@@ -149,11 +186,19 @@ function shiftDateStr(ymd, deltaDays) {
   return dt.toISOString().slice(0, 10);
 }
 
+function monthLabels(year) {
+  const yy = String(year == null ? (window.JCT_YEAR || new Date().getFullYear()) : year).slice(-2);
+  return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    .map(m => m + " '" + yy);
+}
+
 function monthFromYmd(ymd) {
-  const MONTHS = ["Jan '26", "Feb '26", "Mar '26", "Apr '26", "May '26", "Jun '26", "Jul '26", "Aug '26", "Sep '26", "Oct '26", "Nov '26", "Dec '26"];
-  if (!ymd || ymd.length < 7) return MONTHS[0];
+  const fallback = monthLabels(window.JCT_YEAR || new Date().getFullYear())[0];
+  if (!ymd || ymd.length < 7) return fallback;
+  const year = parseInt(ymd.slice(0, 4), 10);
   const idx = parseInt(ymd.slice(5, 7), 10) - 1;
-  return MONTHS[idx] || MONTHS[0];
+  const labels = monthLabels(Number.isFinite(year) && year > 1900 ? year : (window.JCT_YEAR || new Date().getFullYear()));
+  return labels[idx] || labels[0];
 }
 
 // ---- IMEI normalization ----

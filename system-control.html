@@ -326,7 +326,7 @@
     // =========================================================================
     // CONFIG — MODULE 5: SYSTEM CONTROL (FIXED & HARDENED)
     // =========================================================================
-    const CACHE_SYS_LOOKUPS_KEY = "JCT_CACHE_SYS_LOOKUPS_2026";
+    const CACHE_SYS_LOOKUPS_KEY = "JCT_CACHE_SYS_LOOKUPS_" + (window.JCT_YEAR || new Date().getFullYear());
     const DEFAULT_BRANCHES = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.BRANCHES) || ["SES MEGA","SES GC","AYALA","SES CALOOCAN","TMEI MEGA","TMEI GC","ONLINE","SPS SAN PEDRO"];
     const DEFAULT_MOPS = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.MOPS) || ["CASH","CREDIT CARD","DEBIT CARD","GCASH","MAYA","QRPH","HOME CREDIT","SALMON / BILLEASE","BANK TRANSFER","CHECK / VOUCHER","FREEBIE / 0 TENDER"];
     const DEFAULT_BRANDS = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.BRANDS) || ["SAMSUNG CLPHONES","SAMSUNG TABLETS","SAMSUNG WEARABLES","SAMSUNG ACCS","SAMSUNG CARE+","PRE-ORDER","MULTI-BRAND","FREEBIE / FOC","COLLECTION / AR"];
@@ -395,9 +395,12 @@
       return `${valid.length} permission${valid.length === 1 ? "" : "s"}`;
     }
 
+    // Active POS ledger table — follows the year (dsr_2026 → dsr_2027 ...).
+    let DSR_KEY = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr_2026";
+
     const state = {
       activeUser: null,
-      activeTableKey: "dsr_2026",
+      activeTableKey: DSR_KEY,
       rows: [],
       dirtyMap: Object.create(null),
       searchQuery: "",
@@ -503,9 +506,9 @@
       const brandOpts = () => state.brands;
 
       return {
-        dsr_2026: {
+        [DSR_KEY]: {
           group: "1. Live Transaction Tables",
-          label: "POS Transactions (dsr_2026)",
+          label: `POS Transactions (${DSR_KEY})`,
           desc: "All Sales Invoices, Reservation Slips, Collections / AR, and Sales Returns.",
           pk: "id", pkType: "text", idPrefix: "cdsr",
           orderBy: "sale_date.desc,created_at_ms.desc",
@@ -1473,7 +1476,7 @@
             payload.id = `${cfg.idPrefix || "rec"}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
             payload.created_at_ms = Date.now();
           }
-          if (state.activeTableKey === "dsr_2026") {
+          if (state.activeTableKey === DSR_KEY) {
             payload.month = monthFromYmd(payload.sale_date);
             payload.grouped_model = payload.model;
             payload.track_mode = payload.imei ? "SERIALIZED" : "NON-SERIALIZED";
@@ -1673,8 +1676,8 @@
     // =========================================================================
     // DATA BACKUP & RESTORE (TRUE POSTGREST UPSERT + NO confirm() POPUP)
     // =========================================================================
-    const BACKUP_TABLES = [
-      "dsr_2026", "stock_transfers", "physical_counts", "defective_units",
+    const getBackupTables = () => [
+      DSR_KEY, "stock_transfers", "physical_counts", "defective_units",
       "purchase_orders", "deliveries_received", "eod_reports",
       "pos_users", "pos_item_master", "pos_branches", "pos_mops",
       "pos_brands", "pos_banks", "pos_terms", "pos_frontliners",
@@ -1699,7 +1702,7 @@
           tables: {}
         };
 
-        for (const table of BACKUP_TABLES) {
+        for (const table of getBackupTables()) {
           try {
             let rows = [];
             if (table === "pos_users") {
@@ -1807,7 +1810,7 @@
         let errors = 0;
 
         for (const [tableName, rows] of Object.entries(backupRestoreData.tables)) {
-          if (!BACKUP_TABLES.includes(tableName) || !Array.isArray(rows) || rows.length === 0) continue;
+          if (!getBackupTables().includes(tableName) || !Array.isArray(rows) || rows.length === 0) continue;
 
           if (tableName === "pos_users") {
             for (const row of rows) {
@@ -1880,7 +1883,7 @@
 
     function getTablePk(tableName) {
       const pks = {
-        dsr_2026: "id", stock_transfers: "id", physical_counts: "id", defective_units: "id",
+        [DSR_KEY]: "id", stock_transfers: "id", physical_counts: "id", defective_units: "id",
         purchase_orders: "id", deliveries_received: "id", eod_reports: "id",
         pos_users: "id", pos_item_master: "id", pos_branches: "id", pos_mops: "id",
         pos_brands: "id", pos_banks: "id", pos_terms: "id", pos_frontliners: "id",
@@ -2047,13 +2050,24 @@
     // =========================================================================
     // BOOTSTRAP
     // =========================================================================
-    function initSystemControl() {
+    async function initSystemControl() {
       if (window.__SYS_CONTROL_INIT__) return;
       window.__SYS_CONTROL_INIT__ = true;
       if (typeof refreshIcons !== "function" || typeof sbFetch !== "function") {
         const dbEl = document.getElementById("dbStatusText");
         if (dbEl) dbEl.textContent = "Missing jct-shared.js — open via local server inside titanium-portal-2026";
         return;
+      }
+      // Resolve the active ledger table before anything renders.
+      try { await window.jctYearReady; } catch (_) {}
+      const resolvedTable = window.JCT_DSR_TABLE || DSR_KEY;
+      if (resolvedTable !== DSR_KEY) {
+        DSR_KEY = resolvedTable;
+        state.activeTableKey = resolvedTable;
+      }
+      {
+        const el = document.getElementById("activeSqlName");
+        if (el) el.textContent = resolvedTable;
       }
       refreshIcons();
       hydrateLookupsFromCache();
