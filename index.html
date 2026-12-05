@@ -1166,7 +1166,7 @@
     async function loadSalesAndInventoryAdjustments() {
       try {
         await window.jctYearReady;
-        const DSR_TABLE = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr_2026";
+        const DSR_TABLE = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr";
         const rows = await sbFetchAllPages(DSR_TABLE + "?select=sale_date,month,branch,brand,model,grouped_model,qty,tender_amount,imei,imei_key,si,fl,track_mode,doc_type,status&status=neq.VOIDED&order=sale_date.asc,created_at_ms.asc", 50);
         state.salesRows = rows.map(r => {
           const qty = r.qty !== null && r.qty !== undefined && r.qty !== "" ? Number(r.qty) : 1;

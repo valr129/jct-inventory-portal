@@ -36,28 +36,15 @@ const JCT_ACTIVE_YEAR = (() => {
   if (Number.isFinite(forced) && forced >= 2000 && forced <= 2100) return forced;
   return new Date().getFullYear();
 })();
-const JCT_DSR_FALLBACK = "dsr_2026";
+const JCT_DSR_FALLBACK = "dsr";
 
 window.JCT_YEAR = JCT_ACTIVE_YEAR;
 window.JCT_DSR_FALLBACK = JCT_DSR_FALLBACK;
-window.JCT_DSR_TABLE = "dsr_" + JCT_ACTIVE_YEAR;
+// One permanent ledger table for all years. Reports separate years with a Year filter.
+window.JCT_DSR_TABLE = "dsr";
 
-// Probe the new year's table once. If it has not been created yet, keep using
-// the 2026 ledger so the portal never breaks on January 1st.
-window.jctYearReady = (async () => {
-  const wanted = window.JCT_DSR_TABLE;
-  if (wanted === JCT_DSR_FALLBACK) return wanted;
-  try {
-    const res = await fetch(
-      SUPABASE_URL + "/rest/v1/" + wanted + "?select=id&limit=1",
-      { headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY } }
-    );
-    if (!res.ok && res.status !== 206) window.JCT_DSR_TABLE = JCT_DSR_FALLBACK;
-  } catch (_) {
-    window.JCT_DSR_TABLE = JCT_DSR_FALLBACK;
-  }
-  return window.JCT_DSR_TABLE;
-})();
+// Kept for backward compatibility with page code that awaits it.
+window.jctYearReady = Promise.resolve("dsr");
 
 // Keep the visible year in page titles in sync with the active year.
 document.addEventListener("DOMContentLoaded", () => {
@@ -199,6 +186,25 @@ function monthFromYmd(ymd) {
   const idx = parseInt(ymd.slice(5, 7), 10) - 1;
   const labels = monthLabels(Number.isFinite(year) && year > 1900 ? year : (window.JCT_YEAR || new Date().getFullYear()));
   return labels[idx] || labels[0];
+}
+
+// Which calendar year a ledger row belongs to (date first, then the month label).
+function rowYear(row) {
+  const d = String((row && (row.sale_date || row.date)) || "");
+  const byDate = d.match(/^(\d{4})-\d{2}/);
+  if (byDate) return Number(byDate[1]);
+  const byLabel = String((row && row.month) || "").match(/'(\d{2})\s*$/);
+  return byLabel ? 2000 + Number(byLabel[1]) : null;
+}
+
+function availableYears(rows) {
+  const years = new Set();
+  (Array.isArray(rows) ? rows : []).forEach(r => {
+    const y = rowYear(r);
+    if (y) years.add(y);
+  });
+  years.add(window.JCT_YEAR || new Date().getFullYear());
+  return Array.from(years).sort((a, b) => b - a);
 }
 
 // ---- IMEI normalization ----

@@ -117,21 +117,22 @@ That single script:
 - guards user management so only an active **ADMIN** PIN can add/edit/delete
 - prevents deactivating the last active admin
 
-### Year rollover (run once per year)
+### One permanent ledger table (run once)
 
-The POS ledger table is year-based (`dsr_2026`, `dsr_2027`, ...). The portal
-picks the current year automatically and falls back to the previous ledger if
-the new table does not exist yet.
+The POS ledger is a single table named `dsr` — no yearly tables to create.
+Dates live in `sale_date` and the portal separates years with its **Year**
+filter (defaults to the current year).
+
+If your project still has the old `dsr_2026` table:
 
 1. Supabase Dashboard → **SQL Editor** → **New query**
-2. Paste the whole of [`supabase/02_rollover_year.sql`](supabase/02_rollover_year.sql)
+2. Paste the whole of [`supabase/02_single_dsr_table.sql`](supabase/02_single_dsr_table.sql)
 3. **Run**
 
-It creates `dsr_<current year>` by cloning the previous year's table structure
-(no rows copied), grants the same access, and is safe to re-run.
+It renames `dsr_2026` → `dsr`, keeping rows, columns, indexes and permissions,
+and is safe to re-run.
 
-To pin the portal to a specific year without waiting for January, set it in
-`jct-config.js`:
+To default the reports to a specific year, set it in `jct-config.js`:
 
 ```js
 window.JCT_CONFIG = { ACTIVE_YEAR: 2027 };
@@ -139,7 +140,7 @@ window.JCT_CONFIG = { ACTIVE_YEAR: 2027 };
 
 ### Tables
 
-`dsr_2026`, `stock_transfers`, `physical_counts`, `defective_units`,
+`dsr`, `stock_transfers`, `physical_counts`, `defective_units`,
 `purchase_orders`, `deliveries_received`, `eod_reports`, `pos_users`,
 `pos_item_master`, `pos_branches`, `pos_mops`, `pos_brands`, `pos_banks`,
 `pos_terms`, `pos_frontliners`, `pos_announcements`, `pos_portal_links`,

@@ -1165,7 +1165,7 @@
 
     async function loadSupabaseTables() {
       await window.jctYearReady;
-      const DSR_TABLE = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr_2026";
+      const DSR_TABLE = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr";
       const [salesRaw, trRaw, pcRaw, defRaw, sbDrRaw, imRaw] = await Promise.all([
         sbFetchAllPages(DSR_TABLE + "?select=sale_date,branch,brand,model,grouped_model,qty,imei,imei_key,track_mode,doc_type,status&status=neq.VOIDED&order=sale_date.asc,created_at_ms.asc", 50).catch(() => []),
         sbFetchAllPages("stock_transfers?select=*&order=transfer_date.asc,created_at_ms.asc", 20).catch(() => []),

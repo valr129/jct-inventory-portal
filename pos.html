@@ -593,17 +593,18 @@
       <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 flex-wrap">
-            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Live Supabase POS Ledger (<code id="posLedgerTable" class="font-mono text-xs text-emerald-700">dsr_2026</code>)</h2>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Live Supabase POS Ledger (<code id="posLedgerTable" class="font-mono text-xs text-emerald-700">dsr</code>)</h2>
             <span id="ledgerCountBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">0 rows</span>
             <span id="ledgerLockPill" class="hidden px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">🔒 Store Locked</span>
           </div>
           <span class="text-[11px] text-slate-400">Use <strong>&rarr; AR</strong> or <strong>&rarr; SI</strong> on any Reservation row to pull all details!</span>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
+        <div class="grid grid-cols-1 sm:grid-cols-6 gap-2">
           <select id="fBranch" class="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold"></select>
+          <select id="fYear" class="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold" title="Sales year"></select>
           <select id="fMonth" class="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold">
-            <option value="ALL">All Months (2026)</option>
+            <option value="ALL">All Months</option>
           </select>
           <select id="fDocType" class="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold">
             <option value="ALL">All Document Types</option>
@@ -813,7 +814,7 @@
     // =========================================================================
     // CONFIG — MODULE 4: POS (SPEED UPGRADE + SMART SALES RETURN & DEFECTIVE)
     // =========================================================================
-    let SUPABASE_TABLE = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr_2026";
+    let SUPABASE_TABLE = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr";
     if (window.jctYearReady) window.jctYearReady.then(t => {
       SUPABASE_TABLE = t;
       const lbl = document.getElementById("posLedgerTable");
@@ -823,7 +824,7 @@
     const CACHE_POS_SNAP_KEY = "JCT_CACHE_POS_SNAP_" + (window.JCT_YEAR || new Date().getFullYear());
     const CACHE_POS_CATALOG_KEY = "JCT_CACHE_POS_CATALOG_" + (window.JCT_YEAR || new Date().getFullYear());
 
-    const MONTHS = monthLabels(window.JCT_YEAR || new Date().getFullYear());
+    let MONTHS = monthLabels(window.JCT_YEAR || new Date().getFullYear());
     const FALLBACK_MOPS = [
       { name: "CASH", requiresDetails: false },
       { name: "CREDIT CARD", requiresDetails: true },
@@ -879,6 +880,7 @@
       cartItems: [],
       payments: [],
       filterBranch: "ALL",
+      filterYear: window.JCT_YEAR || new Date().getFullYear(),
       filterMonth: "ALL",
       filterDocType: "ALL",
       filterStatus: "ACTIVE",
@@ -1955,6 +1957,7 @@
         if (!silent) await loadSupabaseConfigTables();
         persistPosSessionCache();
         setCloudBadge("live", `Supabase SQL Live • ${fmtInt(state.cloudRows.length)} rows`);
+        syncPosYearSelect();
         populateActiveReservationDropdown();
         renderCloudLedger();
         if (showToastMsg) toast(`Refreshed ${fmtInt(state.cloudRows.length)} POS rows!`);
@@ -2811,6 +2814,7 @@
       const effBr = getLockedUserBranch(state.activeUser) || state.filterBranch;
       return state.cloudRows.filter(r => {
         if (effBr !== "ALL" && r.branch !== effBr) return false;
+        if (state.filterYear && rowYear(r) !== Number(state.filterYear)) return false;
         if (state.filterMonth !== "ALL" && r.month !== state.filterMonth) return false;
         if (state.filterDocType !== "ALL" && r.docType !== state.filterDocType) return false;
         if (state.filterStatus === "ACTIVE" && r.status === "VOIDED") return false;
@@ -2819,6 +2823,25 @@
         if (q && !`${r.txnRef} ${r.date} ${r.branch} ${r.si} ${r.refSi} ${r.docType} ${r.model} ${r.imei} ${r.customer} ${r.fl} ${r.mop} ${r.notes}`.toLowerCase().includes(q)) return false;
         return true;
       });
+    }
+
+    function syncPosYearSelect() {
+      const sel = $("fYear");
+      if (!sel) return;
+      const years = availableYears(state.cloudRows);
+      const cur = Number(state.filterYear) || (window.JCT_YEAR || new Date().getFullYear());
+      if (!years.includes(cur)) years.unshift(cur);
+      sel.innerHTML = years.map(y => `<option value="${y}">${esc(y)}</option>`).join("");
+      sel.value = String(cur);
+    }
+
+    function syncPosMonthSelect() {
+      const sel = $("fMonth");
+      if (!sel) return;
+      state.filterYear = Number(state.filterYear) || (window.JCT_YEAR || new Date().getFullYear());
+      MONTHS = monthLabels(state.filterYear);
+      sel.innerHTML = `<option value="ALL">All Months (${esc(state.filterYear)})</option>` + MONTHS.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+      sel.value = state.filterMonth;
     }
 
     function renderCloudLedger() {
@@ -2834,6 +2857,7 @@
 
       state.cloudRows.forEach(r => {
         if (effBr !== "ALL" && r.branch !== effBr) return;
+        if (state.filterYear && rowYear(r) !== Number(state.filterYear)) return;
         if (state.filterMonth !== "ALL" && r.month !== state.filterMonth) return;
         if (r.status === "VOIDED") return;
         net = round2(net + r.tenderAmount);
@@ -2980,8 +3004,10 @@
       const currMonth = monthFromYmd(today);
       $("inDate").value = today;
       $("autoMonthBadge").textContent = currMonth;
-      $("fMonth").innerHTML = `<option value="ALL">All Months (${window.JCT_YEAR || new Date().getFullYear()})</option>` + MONTHS.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
-      $("fMonth").value = currMonth; state.filterMonth = currMonth;
+      state.filterMonth = currMonth;
+      state.filterYear = Number(String(today).slice(0, 4)) || state.filterYear;
+      syncPosYearSelect();
+      syncPosMonthSelect();
 
       state.payments = [createDefaultPayment(0)];
       if (hasPermission(state.activeUser, "pos_reservation")) setDocumentType("RESERVATION SLIP");
@@ -3100,6 +3126,12 @@
 
       $("fBranch").addEventListener("change", e => { if (!getLockedUserBranch(state.activeUser)) { state.filterBranch = e.target.value; renderCloudLedger(); } });
       $("fMonth").addEventListener("change", e => { state.filterMonth = e.target.value; renderCloudLedger(); });
+      $("fYear").addEventListener("change", e => {
+        state.filterYear = Number(e.target.value) || (window.JCT_YEAR || new Date().getFullYear());
+        state.filterMonth = "ALL";
+        syncPosMonthSelect();
+        renderCloudLedger();
+      });
       $("fDocType").addEventListener("change", e => { state.filterDocType = e.target.value; renderCloudLedger(); });
       $("fStatus").addEventListener("change", e => { state.filterStatus = e.target.value; renderCloudLedger(); });
       $("fSearch").addEventListener("input", debounce(e => { state.filterSearch = e.target.value; renderCloudLedger(); }, 180));

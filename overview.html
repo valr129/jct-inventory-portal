@@ -106,9 +106,12 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
         <div class="lg:col-span-2">
           <label for="fMonth" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Month</label>
-          <select id="fMonth" class="w-full bg-slate-50 border border-slate-300 text-xs font-semibold rounded-xl px-2.5 py-2">
-            <option value="ALL">All Months (2026)</option>
-          </select>
+          <div class="flex gap-1">
+            <select id="fYear" class="w-[74px] shrink-0 bg-slate-50 border border-slate-300 text-xs font-bold rounded-xl px-1.5 py-2" title="Sales year"></select>
+            <select id="fMonth" class="w-full min-w-0 bg-slate-50 border border-slate-300 text-xs font-semibold rounded-xl px-2.5 py-2">
+              <option value="ALL">All Months</option>
+            </select>
+          </div>
         </div>
         <div class="lg:col-span-2">
           <label for="fDocType" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">POS Doc Type</label>
@@ -483,12 +486,12 @@
     const CACHE_LOGISTICS_KEY = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.CACHE_LOGISTICS_KEY) || "JCT_CACHE_LOGISTICS_2026";
     const CACHE_OV_SNAP_KEY = "JCT_CACHE_OV_SNAP_" + (window.JCT_YEAR || new Date().getFullYear());
 
-    const MONTHS = monthLabels(window.JCT_YEAR || new Date().getFullYear());
+    let MONTHS = monthLabels(window.JCT_YEAR || new Date().getFullYear());
     const FALLBACK_BRANCHES = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.BRANCHES) || ["SES MEGA","SES GC","AYALA","SES CALOOCAN","TMEI MEGA","TMEI GC","ONLINE","SPS SAN PEDRO"];
     const COLORS = ["#4f46e5","#10b981","#f59e0b","#0ea5e9","#ec4899","#8b5cf6","#14b8a6","#f97316","#64748b"];
     const CARE_PLUS_RE = /(^|[\s\-\/(])(SAMSUNG\s*CARE\s*(\+|PLUS)?|CARE\+|SC\+|S-?CARE\s*(\+|PLUS)?)($|[\s\-\/)])/i;
     const PRESETS = [
-      { id: "ALL", label: "All " + (window.JCT_YEAR || new Date().getFullYear()) },
+      { id: "ALL", label: "All Year" },
       { id: "TODAY", label: "Today" },
       { id: "YESTERDAY", label: "Yesterday" },
       { id: "LAST7", label: "Last 7 Days" },
@@ -514,6 +517,7 @@
       activeTab: "dashboard",
       basis: "net",
       branch: "ALL",
+      year: window.JCT_YEAR || new Date().getFullYear(),
       month: "ALL",
       docType: "ALL",
       brand: "ALL",
@@ -857,6 +861,7 @@
         txnRef: String(r.txn_ref || r.si || "").trim().toUpperCase(),
         date,
         month: String(r.month || "").trim(),
+        year: rowYear(r),
         branch: String(r.branch || "").trim().toUpperCase(),
         si: String(r.si || "").trim().toUpperCase(),
         docType,
@@ -1034,7 +1039,7 @@
 
       try {
         await window.jctYearReady;
-        const DSR_TABLE = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr_2026";
+        const DSR_TABLE = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr";
         const [brData, salesRaw, trRaw, defRaw, eodRaw] = await Promise.all([
           sbFetch("pos_branches?select=name,sort_order&is_active=eq.true&order=sort_order.asc,name.asc").then(r => r.data).catch(() => null),
           sbFetchAllPages(DSR_TABLE + "?select=*&status=neq.VOIDED&order=sale_date.desc,created_at_ms.desc", 50).catch(() => []),
@@ -1080,9 +1085,28 @@
     // =========================================================================
     // FILTERS & RENDERERS
     // =========================================================================
+    function renderYearSelect() {
+      const sel = $("fYear");
+      if (!sel) return;
+      const years = availableYears(state.salesRows);
+      const cur = Number(state.year) || (window.JCT_YEAR || new Date().getFullYear());
+      if (!years.includes(cur)) years.unshift(cur);
+      sel.innerHTML = years.map(y => `<option value="${y}">${esc(y)}</option>`).join("");
+      sel.value = String(cur);
+    }
+
+    function renderMonthSelect() {
+      const sel = $("fMonth");
+      if (!sel) return;
+      state.year = Number(state.year) || (window.JCT_YEAR || new Date().getFullYear());
+      MONTHS = monthLabels(state.year);
+      sel.innerHTML = `<option value="ALL">All Months (${esc(state.year)})</option>` + MONTHS.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+      sel.value = state.month;
+    }
+
     function populateDropdowns() {
-      $("fMonth").innerHTML = `<option value="ALL">All Months (${window.JCT_YEAR || new Date().getFullYear()})</option>` + MONTHS.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
-      $("fMonth").value = state.month;
+      renderYearSelect();
+      renderMonthSelect();
 
       const brands = [...new Set(state.salesRows.map(r => r.brand).filter(Boolean))].sort();
       $("fBrand").innerHTML = `<option value="ALL">All Brands (${brands.length})</option>` + brands.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
@@ -1143,6 +1167,7 @@
       const q = state.search.trim().toLowerCase();
       state.filteredSales = state.salesRows.filter(r => {
         if (effBr !== "ALL" && r.branch !== effBr) return false;
+        if (state.year && rowYear(r) !== Number(state.year)) return false;
         if (state.month !== "ALL" && r.month !== state.month) return false;
         if (state.docType !== "ALL" && r.docType !== state.docType) return false;
         if (state.brand !== "ALL" && r.brand !== state.brand) return false;
@@ -1569,6 +1594,9 @@
       }
       refreshIcons();
 
+      // Render the year/month pickers immediately (data fills them later).
+      try { renderYearSelect(); renderMonthSelect(); } catch (_) {}
+
       const ok = await initInheritedSession();
       if (!ok) return;
 
@@ -1604,6 +1632,15 @@
       });
 
       $("fMonth").addEventListener("change", e => { state.month = e.target.value; applyFiltersAndRender(); });
+      $("fYear").addEventListener("change", e => {
+        state.year = Number(e.target.value) || (window.JCT_YEAR || new Date().getFullYear());
+        state.month = "ALL"; state.start = ""; state.end = "";
+        state.datePreset = "ALL";
+        renderMonthSelect();
+        $("fStart").value = ""; $("fEnd").value = "";
+        renderDatePresetPills();
+        applyFiltersAndRender();
+      });
       $("fDocType").addEventListener("change", e => { state.docType = e.target.value; applyFiltersAndRender(); });
       $("fBrand").addEventListener("change", e => { state.brand = e.target.value; applyFiltersAndRender(); });
       $("fFl").addEventListener("change", e => { state.fl = e.target.value; applyFiltersAndRender(); });
@@ -1647,6 +1684,9 @@
         state.month = state.docType = state.brand = state.fl = "ALL";
         state.start = state.end = state.search = "";
         state.datePreset = "ALL";
+        state.year = window.JCT_YEAR || new Date().getFullYear();
+        renderYearSelect();
+        renderMonthSelect();
         $("fMonth").value = $("fDocType").value = $("fBrand").value = $("fFl").value = "ALL";
         $("fStart").value = $("fEnd").value = $("fSearch").value = "";
         renderBranchPills();

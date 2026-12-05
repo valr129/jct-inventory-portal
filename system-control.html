@@ -98,7 +98,7 @@
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
               <span id="activeGroupTag" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-indigo-50 text-indigo-700 border border-indigo-200">1. Live Transaction Tables</span>
-              <code id="activeSqlName" class="px-2 py-0.5 rounded-md text-xs font-mono font-extrabold bg-slate-900 text-emerald-300">dsr_2026</code>
+              <code id="activeSqlName" class="px-2 py-0.5 rounded-md text-xs font-mono font-extrabold bg-slate-900 text-emerald-300">dsr</code>
               <span id="activeRowCountPill" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">0 rows</span>
             </div>
             <h2 id="activeTableTitle" class="text-base sm:text-lg font-extrabold text-slate-900 mt-1.5">POS Transactions &amp; Receipts</h2>
@@ -179,7 +179,7 @@
     <div class="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between gap-2">
         <div>
-          <code id="modalTableBadge" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">dsr_2026</code>
+          <code id="modalTableBadge" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">dsr</code>
           <h3 id="modalTitle" class="text-sm sm:text-base font-extrabold mt-1">Add New Record</h3>
         </div>
         <button id="btnCloseRowModal" type="button" class="p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer">
@@ -395,8 +395,8 @@
       return `${valid.length} permission${valid.length === 1 ? "" : "s"}`;
     }
 
-    // Active POS ledger table — follows the year (dsr_2026 → dsr_2027 ...).
-    let DSR_KEY = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr_2026";
+    // One permanent POS ledger table for every year.
+    let DSR_KEY = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr";
 
     const state = {
       activeUser: null,
