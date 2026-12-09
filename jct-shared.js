@@ -1,6 +1,6 @@
 // =========================================================================
 // JCT SHARED UTILITIES — Loaded by ALL portal modules
-// Edit once, applies everywhere.
+// Phase 1 Security Hardened (Bcrypt PINs, Server Lockout, RPC Config Writes)
 // =========================================================================
 
 // ---- Deployment-time config (env vars injected at build time) ----
@@ -28,37 +28,25 @@ const PIN_LOCKOUT_KEY = "JCT_PIN_LOCKOUT_2026";
 const PIN_MAX_ATTEMPTS = 5;
 const PIN_LOCKOUT_MINUTES = 15;
 
-// ---- Namespaced shared defaults (avoids top-level const collisions across HTML modules) ----
-// ---- Active year + POS ledger table (rolls over automatically each January) ----
-// Override without code changes by setting ACTIVE_YEAR in jct-config.js.
-const JCT_ACTIVE_YEAR = (() => {
-  const forced = Number(window.JCT_CONFIG && window.JCT_CONFIG.ACTIVE_YEAR);
-  if (Number.isFinite(forced) && forced >= 2000 && forced <= 2100) return forced;
-  return new Date().getFullYear();
-})();
-const JCT_DSR_FALLBACK = "dsr";
+// ---- Active Year + one permanent DSR ledger table ----
+window.JCT_YEAR = Number(window.JCT_CONFIG?.YEAR) || new Date().getFullYear();
+window.JCT_DSR_FALLBACK = "dsr";
+window.JCT_DSR_TABLE = window.JCT_CONFIG?.DSR_TABLE || "dsr";
 
-window.JCT_YEAR = JCT_ACTIVE_YEAR;
-window.JCT_DSR_FALLBACK = JCT_DSR_FALLBACK;
-// One permanent ledger table for all years. Reports separate years with a Year filter.
-window.JCT_DSR_TABLE = "dsr";
-
-// Kept for backward compatibility with page code that awaits it.
-window.jctYearReady = Promise.resolve("dsr");
-
-// Keep the visible year in page titles in sync with the active year.
-document.addEventListener("DOMContentLoaded", () => {
-  try {
-    document.title = document.title.replace(/\b2026\b/g, String(window.JCT_YEAR));
-  } catch (_) {}
-});
-
+// ---- Namespaced shared defaults ----
 window.JCT_DEFAULTS = {
-  CACHE_LOGISTICS_KEY: "JCT_CACHE_LOGISTICS_" + JCT_ACTIVE_YEAR,
+  CACHE_LOGISTICS_KEY: "JCT_CACHE_LOGISTICS_2026",
   BRANCHES: ["SES MEGA", "SES GC", "AYALA", "SES CALOOCAN", "TMEI MEGA", "TMEI GC", "ONLINE", "SPS SAN PEDRO"],
   MOPS: ["CASH", "CREDIT CARD", "DEBIT CARD", "GCASH", "MAYA", "QRPH", "HOME CREDIT", "SALMON / BILLEASE", "BANK TRANSFER", "CHECK / VOUCHER", "FREEBIE / 0 TENDER"],
   BRANDS: ["SAMSUNG CLPHONES", "SAMSUNG TABLETS", "SAMSUNG WEARABLES", "SAMSUNG ACCS", "SAMSUNG CARE+", "PRE-ORDER", "MULTI-BRAND", "FREEBIE / FOC", "COLLECTION / AR"]
 };
+
+// ---- Reference & Config tables locked read-only by Query 11 ----
+const LOCKED_CONFIG_TABLES = new Set([
+  "pos_item_master", "pos_branches", "pos_mops", "pos_brands",
+  "pos_banks", "pos_terms", "pos_frontliners",
+  "pos_announcements", "pos_portal_links"
+]);
 
 // ---- Role hierarchy ----
 const ROLE_RANK = { STAFF: 1, MANAGER: 2, BOSS: 3, ADMIN: 4 };
@@ -152,7 +140,7 @@ function detectDeviceType() {
   return (/Mobi|Android|iPhone|iPad|iPod/i.test(ua) || window.innerWidth < 768) ? "Mobile" : "Desktop";
 }
 
-// ---- Date / Manila timezone ----
+// ---- Date / Manila timezone / Multi-year helpers ----
 function getManilaTodayStr() {
   try {
     return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -174,37 +162,38 @@ function shiftDateStr(ymd, deltaDays) {
 }
 
 function monthLabels(year) {
-  const yy = String(year == null ? (window.JCT_YEAR || new Date().getFullYear()) : year).slice(-2);
-  return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    .map(m => m + " '" + yy);
+  const yr2 = String(Number(year) || window.JCT_YEAR || new Date().getFullYear()).slice(-2);
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return names.map(m => `${m} '${yr2}`);
 }
 
 function monthFromYmd(ymd) {
-  const fallback = monthLabels(window.JCT_YEAR || new Date().getFullYear())[0];
-  if (!ymd || ymd.length < 7) return fallback;
-  const year = parseInt(ymd.slice(0, 4), 10);
+  const yr = (ymd && ymd.length >= 4) ? Number(ymd.slice(0, 4)) : (window.JCT_YEAR || new Date().getFullYear());
+  const labels = monthLabels(yr);
+  if (!ymd || ymd.length < 7) return labels[0];
   const idx = parseInt(ymd.slice(5, 7), 10) - 1;
-  const labels = monthLabels(Number.isFinite(year) && year > 1900 ? year : (window.JCT_YEAR || new Date().getFullYear()));
   return labels[idx] || labels[0];
 }
 
-// Which calendar year a ledger row belongs to (date first, then the month label).
-function rowYear(row) {
-  const d = String((row && (row.sale_date || row.date)) || "");
-  const byDate = d.match(/^(\d{4})-\d{2}/);
-  if (byDate) return Number(byDate[1]);
-  const byLabel = String((row && row.month) || "").match(/'(\d{2})\s*$/);
-  return byLabel ? 2000 + Number(byLabel[1]) : null;
+function rowYear(r) {
+  if (!r) return Number(window.JCT_YEAR) || new Date().getFullYear();
+  if (typeof r.year === "number" && r.year >= 2000) return r.year;
+  const d = String(r.sale_date || r.date || "").trim();
+  if (/^\d{4}/.test(d)) return Number(d.slice(0, 4));
+  const m = String(r.month || "").match(/'(\d{2})$/);
+  if (m) return 2000 + Number(m[1]);
+  return Number(window.JCT_YEAR) || new Date().getFullYear();
 }
 
 function availableYears(rows) {
-  const years = new Set();
-  (Array.isArray(rows) ? rows : []).forEach(r => {
-    const y = rowYear(r);
-    if (y) years.add(y);
-  });
-  years.add(window.JCT_YEAR || new Date().getFullYear());
-  return Array.from(years).sort((a, b) => b - a);
+  const set = new Set([Number(window.JCT_YEAR) || new Date().getFullYear()]);
+  if (Array.isArray(rows)) {
+    rows.forEach(r => {
+      const y = rowYear(r);
+      if (y >= 2020 && y <= 2100) set.add(y);
+    });
+  }
+  return [...set].sort((a, b) => b - a);
 }
 
 // ---- IMEI normalization ----
@@ -241,7 +230,6 @@ function parseAllowedModules(raw) {
     try { arr = JSON.parse(trimmed); } catch (_) { return ["ALL"]; }
   }
   if (!Array.isArray(arr)) return ["ALL"];
-  // Empty array [] means ZERO permissions (never fall back to "ALL")
   return arr.map(x => String(x || "").trim()).filter(Boolean);
 }
 
@@ -292,7 +280,7 @@ function hasPermission(activeUser, permKey) {
 }
 
 // =========================================================================
-// PIN BRUTE-FORCE LOCKOUT
+// PIN BRUTE-FORCE LOCKOUT (Client mirror + Server PostgreSQL lockout)
 // =========================================================================
 function pinLockoutIsActive() {
   try {
@@ -337,7 +325,7 @@ function clearPinFailures() {
 }
 
 // =========================================================================
-// SUPABASE POSTGREST CLIENT
+// SUPABASE POSTGREST CLIENT & PIN-CHECKED CONFIG RPC HELPERS
 // =========================================================================
 async function sbFetch(path, options = {}) {
   const headers = { "apikey": SUPABASE_KEY, "Accept": "application/json", ...(options.headers || {}) };
@@ -379,6 +367,32 @@ async function sbFetchAllPages(queryPath, maxPages = 50) {
   return all;
 }
 
+// One permanent ledger table for all years. Reports split by the Year filter.
+window.jctYearReady = Promise.resolve(window.JCT_DSR_TABLE);
+
+async function sbUpsertConfigRow(adminPin, tableName, pkValue, payload) {
+  return sbFetch("rpc/admin_upsert_config_row", {
+    method: "POST",
+    body: {
+      p_admin_pin: adminPin || "",
+      p_table_name: tableName,
+      p_pk_value: pkValue ? String(pkValue) : "",
+      p_payload: payload || {}
+    }
+  });
+}
+
+async function sbDeleteConfigRow(adminPin, tableName, pkValue) {
+  return sbFetch("rpc/admin_delete_config_row", {
+    method: "POST",
+    body: {
+      p_admin_pin: adminPin || "",
+      p_table_name: tableName,
+      p_pk_value: String(pkValue)
+    }
+  });
+}
+
 // =========================================================================
 // SESSION & PIN AUTH
 // =========================================================================
@@ -413,7 +427,6 @@ function writeCachedPinUser(pin, user) {
 async function verifyPin(pin) {
   const clean = String(pin || "").trim();
   if (!clean) return { ok: false, error: "Please enter your PIN." };
-  if (!/^\d{6,}$/.test(clean)) return { ok: false, error: "PIN must be at least 6 numeric digits." };
 
   if (pinLockoutIsActive()) {
     return { ok: false, error: `Too many failed attempts. Try again in ${pinLockoutMinutesLeft()} minute(s).` };
@@ -429,6 +442,7 @@ async function verifyPin(pin) {
         role: String(u.role || "STAFF").trim().toUpperCase(),
         branch: String(u.branch || "ALL").trim().toUpperCase(),
         allowed_modules: parseAllowedModules(u.allowed_modules),
+        needs_pin_upgrade: Boolean(u.needs_pin_upgrade),
         pin: clean,
         source: "RPC"
       };
@@ -438,44 +452,17 @@ async function verifyPin(pin) {
     }
     recordPinFailure();
     return { ok: false, error: "Invalid or inactive PIN. Please check with Admin." };
-  } catch (_) {
-    try {
-      const { data } = await sbFetch(`pos_users?select=id,name,pin,role,branch,allowed_modules,is_active&pin=eq.${encodeURIComponent(clean)}&is_active=eq.true&limit=1`);
-      if (Array.isArray(data) && data.length > 0) {
-        const u = data[0];
-        const userObj = {
-          id: u.id,
-          name: String(u.name || "").trim().toUpperCase(),
-          role: String(u.role || "STAFF").trim().toUpperCase(),
-          branch: String(u.branch || "ALL").trim().toUpperCase(),
-          allowed_modules: parseAllowedModules(u.allowed_modules),
-          pin: clean,
-          source: "SQL"
-        };
-        writeCachedPinUser(clean, userObj);
-        clearPinFailures();
-        return { ok: true, source: "SQL", user: userObj };
-      }
-      recordPinFailure();
-      return { ok: false, error: "Invalid or inactive PIN. Please check with Admin." };
-    } catch (err) {
-      if (err.status === 404 || /pos_users|relation|schema cache/i.test(String(err.message || ""))) {
-        const fb = FALLBACK_STARTER_USERS.find(u => u.pin === clean);
-        if (fb) {
-          clearPinFailures();
-          return { ok: true, source: "FALLBACK", user: { ...fb } };
-        }
-        recordPinFailure();
-        return { ok: false, error: "Invalid or inactive PIN. Please check with Admin." };
-      }
-      recordPinFailure();
-      return { ok: false, error: "Sign-in failed: " + (err.message || "Network error") };
+  } catch (rpcErr) {
+    if (/too many failed|locked for/i.test(String(rpcErr?.message || ""))) {
+      return { ok: false, error: rpcErr.message };
     }
+    recordPinFailure();
+    return { ok: false, error: "Sign-in failed: " + (rpcErr.message || "Network error") };
   }
 }
 
 // =========================================================================
-// ACCESS SESSION / HEARTBEAT
+// ACCESS SESSION / HEARTBEAT (Append-only site_access_logs + server RPC)
 // =========================================================================
 async function startAccessSession(activeUser, pageName) {
   if (!activeUser) return;
@@ -504,27 +491,25 @@ async function startAccessSession(activeUser, pageName) {
   return { accessSessionId, accessTimeInMs };
 }
 
-function sendAccessHeartbeat(accessSessionId, accessTimeInMs) {
+function sendAccessHeartbeat(accessSessionId, _accessTimeInMs) {
   if (!accessSessionId) return;
-  const nowIso = new Date().toISOString();
-  const mins = round2((Date.now() - accessTimeInMs) / 60000);
-  sbFetch(`site_access_logs?id=eq.${encodeURIComponent(accessSessionId)}`, {
-    method: "PATCH",
+  sbFetch("rpc/ping_access_session", {
+    method: "POST",
     headers: { "Prefer": "return=minimal" },
-    body: { last_seen: nowIso, duration_mins: mins, status: "ONLINE" }
+    body: { p_session_id: accessSessionId, p_mark_offline: false }
   }).catch(() => {});
 }
 
-function stampAccessTimeOut(accessSessionId, accessTimeInMs, useKeepalive = true) {
+function stampAccessTimeOut(accessSessionId, _accessTimeInMs, useKeepalive = true) {
   if (!accessSessionId) return;
-  const nowIso = new Date().toISOString();
-  const mins = round2((Date.now() - accessTimeInMs) / 60000);
   const headers = { "apikey": SUPABASE_KEY, "Content-Type": "application/json", "Prefer": "return=minimal" };
   if (SUPABASE_KEY.startsWith("eyJ")) headers["Authorization"] = "Bearer " + SUPABASE_KEY;
   try {
-    fetch(`${SUPABASE_URL}/rest/v1/site_access_logs?id=eq.${encodeURIComponent(accessSessionId)}`, {
-      method: "PATCH", keepalive: useKeepalive, headers,
-      body: JSON.stringify({ last_seen: nowIso, time_out: nowIso, duration_mins: mins, status: "OFFLINE" })
+    fetch(`${SUPABASE_URL}/rest/v1/rpc/ping_access_session`, {
+      method: "POST",
+      keepalive: useKeepalive,
+      headers,
+      body: JSON.stringify({ p_session_id: accessSessionId, p_mark_offline: true })
     }).catch(() => {});
   } catch (_) {}
 }
@@ -540,10 +525,5 @@ function handleSignOutToHome() {
 }
 
 // =========================================================================
-// FALLBACK USERS (shared default set)
+// SHARED SESSION HELPERS
 // =========================================================================
-const FALLBACK_STARTER_USERS = [
-  { id: 1, name: "ADMIN (OWNER)", pin: "2026", role: "ADMIN", branch: "ALL", allowed_modules: ["ALL"] },
-  { id: 2, name: "BOSS / EXECUTIVE", pin: "1001", role: "BOSS", branch: "ALL", allowed_modules: ["ALL"] },
-  { id: 3, name: "SES MEGA STAFF", pin: "1111", role: "STAFF", branch: "SES MEGA", allowed_modules: ["ALL"] }
-];

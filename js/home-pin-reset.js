@@ -1,4 +1,5 @@
 // js/home-pin-reset.js — Standalone Staff PIN Reset Request Modal + Admin Approve/Cancel Modal
+// Phase 1 Hardened: Generates 6-digit temporary PINs & works with PIN-less admin_list_users
 window.JCTPinReset = (() => {
   const modState = {
     requests: [],
@@ -60,13 +61,13 @@ window.JCTPinReset = (() => {
   }
 
   function generateUniquePinCandidate() {
-    const used = new Set(modState.adminUsers.map(u => String(u.pin || "").trim()).filter(Boolean));
+    const blocked = new Set(["123456", "000000", "111111", "222222", "654321"]);
     for (let i = 0; i < 40; i++) {
       const buf = new Uint32Array(1);
       if (window.crypto?.getRandomValues) window.crypto.getRandomValues(buf);
-      else buf[0] = Math.floor(Math.random() * 9000);
-      const pin = String(1000 + (buf[0] % 9000));
-      if (!used.has(pin) && pin !== "2026" && pin !== "1234" && pin !== "0000") return pin;
+      else buf[0] = Math.floor(Math.random() * 900000);
+      const pin = String(100000 + (buf[0] % 900000));
+      if (!blocked.has(pin)) return pin;
     }
     return String(Math.floor(100000 + Math.random() * 900000));
   }
@@ -203,7 +204,12 @@ window.JCTPinReset = (() => {
     $("prTargetUserSelect").innerHTML = `<option value="">-- Select Staff Account in pos_users --</option>` +
       users.map(u => `<option value="${esc(u.id)}" ${Number(u.id) === Number(matchId) ? "selected" : ""}>${esc(u.name)} • ${esc(u.branch)} (${esc(u.role)})${u.is_active ? "" : " [INACTIVE]"}</option>`).join("");
 
-    $("prNewPinInput").value = generateUniquePinCandidate();
+    const pinInp = $("prNewPinInput");
+    if (pinInp) {
+      pinInp.maxLength = 8;
+      pinInp.placeholder = "6-8 digits";
+      pinInp.value = generateUniquePinCandidate();
+    }
     syncBranchMismatchHint();
   }
 
@@ -225,7 +231,7 @@ window.JCTPinReset = (() => {
     }
     if (action === "APPROVE") {
       if (!targetUserId) { showInlineError("⚠️ Select a staff account in pos_users."); $("prTargetUserSelect")?.focus(); return; }
-      if (!/^[0-9]{4,6}$/.test(newPin)) { showInlineError("⚠️ Temporary PIN must be 4 to 6 digits."); $("prNewPinInput")?.focus(); return; }
+      if (!/^[0-9]{6,8}$/.test(newPin)) { showInlineError("⚠️ Temporary PIN must be 6 to 8 numeric digits."); $("prNewPinInput")?.focus(); return; }
     }
 
     const btnAppr = $("btnPrApproveReq"), btnCanc = $("btnPrCancelReq");
