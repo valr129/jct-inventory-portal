@@ -31,8 +31,7 @@ titanium-portal-2026/
 Only the portal files (`*.html`, `css/`, `js/`, `vendor/`, `jct-*.js`,
 `_headers`, `robots.txt`) are published. `deploy.bat` stages those into a temp
 folder and uploads just that, so `README.md`, `build.js`, `deploy.bat`,
-`.env.example`, `supabase/` and config files stay off the web. Unknown paths
-return a real 404 (there is no SPA catch-all `_redirects` file).
+`.env.example`, `supabase/` and config files stay off the web.
 
 ## 🚀 Deploy
 
