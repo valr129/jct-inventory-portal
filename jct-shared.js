@@ -371,26 +371,244 @@ async function sbFetchAllPages(queryPath, maxPages = 50) {
 window.jctYearReady = Promise.resolve(window.JCT_DSR_TABLE);
 
 async function sbUpsertConfigRow(adminPin, tableName, pkValue, payload) {
-  return sbFetch("rpc/admin_upsert_config_row", {
-    method: "POST",
-    body: {
-      p_admin_pin: adminPin || "",
-      p_table_name: tableName,
-      p_pk_value: pkValue ? String(pkValue) : "",
-      p_payload: payload || {}
-    }
+  return sbAdminRpc("admin_upsert_config_row", "id", {
+    p_admin_pin: adminPin || "",
+    p_table_name: tableName,
+    p_pk_value: pkValue ? String(pkValue) : "",
+    p_payload: payload || {}
   });
 }
 
 async function sbDeleteConfigRow(adminPin, tableName, pkValue) {
-  return sbFetch("rpc/admin_delete_config_row", {
-    method: "POST",
-    body: {
-      p_admin_pin: adminPin || "",
-      p_table_name: tableName,
-      p_pk_value: String(pkValue)
-    }
+  return sbAdminRpc("admin_delete_config_row", "deleted", {
+    p_admin_pin: adminPin || "",
+    p_table_name: tableName,
+    p_pk_value: String(pkValue)
   });
+}
+
+// =========================================================================
+// PHASE 2 WRITE GUARD — PIN-CHECKED SERVER RPCs
+// -------------------------------------------------------------------------
+// Every operational write goes through a SECURITY DEFINER RPC that verifies
+// an active PIN and enforces its own lockout. While the matching SQL build
+// (13_phase2_write_guard.sql) has not been applied yet, the helpers fall back
+// to the legacy direct PostgREST calls so a portal deploy can never outrun
+// its database migration.
+// =========================================================================
+function getActivePin() {
+  try {
+    const sess = readSharedHomeSession();
+    if (sess && sess.pin) return String(sess.pin);
+  } catch (_) {}
+  try {
+    const raw = sessionStorage.getItem(CACHE_PIN_VERIFY_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.pin && (Date.now() - (parsed.verifiedAt || 0)) < 600000) {
+        return String(parsed.pin);
+      }
+    }
+  } catch (_) {}
+  return "";
+}
+
+function isMissingRpcError(err) {
+  if (!err) return false;
+  if (err.code === "PGRST202") return true;
+  return err.status === 404 && /could not find the function|does not exist/i.test(String(err.message || ""));
+}
+
+async function sbTryRpc(fn, body) {
+  try {
+    const { data } = await sbFetch(`rpc/${fn}`, { method: "POST", body });
+    return { supported: true, data };
+  } catch (err) {
+    if (isMissingRpcError(err)) return { supported: false, data: null };
+    throw err;
+  }
+}
+
+function assertRpcOk(data) {
+  if (data && data.ok === false) {
+    const err = new Error(data.error || "Write rejected by the server.");
+    err.locked = Boolean(data.locked);
+    err.rpcRejected = true;
+    throw err;
+  }
+  return data || {};
+}
+
+// Admin RPCs: 12_admin_lockout.sql adds *_v2 wrappers that return {ok:...}
+// so a wrong PIN is counted instead of rolled back. Old names still work
+// until that SQL is applied.
+async function sbAdminRpc(name, unwrapKey, body) {
+  const r = await sbTryRpc(`${name}_v2`, body);
+  if (!r.supported) {
+    const { data } = await sbFetch(`rpc/${name}`, { method: "POST", body });
+    return data;
+  }
+  const data = assertRpcOk(r.data);
+  if (unwrapKey && Object.prototype.hasOwnProperty.call(data, unwrapKey)) return data[unwrapKey];
+  return data;
+}
+
+async function sbAdminListUsers(pin) {
+  const users = await sbAdminRpc("admin_list_users", "users", { p_admin_pin: pin || "" });
+  return Array.isArray(users) ? users : [];
+}
+
+async function sbAdminSaveUser(pin, id, name, newPin, role, branch, isActive, allowedModules) {
+  const body = {
+    p_admin_pin: pin || "",
+    p_id: Number(id) || 0,
+    p_name: name,
+    p_pin: newPin || "",
+    p_role: role,
+    p_branch: branch,
+    p_is_active: Boolean(isActive),
+    p_allowed_modules: allowedModules || ["ALL"]
+  };
+  const savedId = await sbAdminRpc("admin_save_user", "id", body);
+  return Number(savedId) || 0;
+}
+
+async function sbAdminDeleteUser(pin, id) {
+  const deleted = await sbAdminRpc("admin_delete_user", "deleted", { p_admin_pin: pin || "", p_id: Number(id) });
+  return Boolean(deleted);
+}
+
+async function sbAdminListResetRequests(pin, status) {
+  const requests = await sbAdminRpc("admin_list_pin_reset_requests", "requests", {
+    p_admin_pin: pin || "",
+    p_status: status || "PENDING"
+  });
+  return Array.isArray(requests) ? requests : [];
+}
+
+async function sbAdminResolveResetRequest(pin, requestId, action, targetUserId, newPin, remarks) {
+  const result = await sbAdminRpc("admin_resolve_pin_reset_request", "result", {
+    p_admin_pin: pin || "",
+    p_request_id: Number(requestId),
+    p_action: action,
+    p_target_user_id: targetUserId == null ? null : Number(targetUserId),
+    p_new_pin: newPin || null,
+    p_remarks: remarks || ""
+  });
+  return result || {};
+}
+
+// ---- Operational writes (PIN-checked, legacy fallback) ----
+function sbDirectInsert(table, rows) {
+  return sbFetch(table, { method: "POST", headers: { "Prefer": "return=minimal" }, body: rows });
+}
+
+function sbDirectPatchById(table, id, patch) {
+  return sbFetch(`${table}?id=eq.${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Prefer": "return=minimal" },
+    body: patch
+  });
+}
+
+function sbDirectDeleteById(table, id) {
+  return sbFetch(`${table}?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+async function sbInsertRows(table, rows) {
+  const list = Array.isArray(rows) ? rows : [rows];
+  if (!list.length) return { ok: true, rows: 0 };
+  const pin = getActivePin();
+  if (!pin) return sbDirectInsert(table, list);
+  const r = await sbTryRpc("app_insert_rows", { p_pin: pin, p_table: table, p_rows: list });
+  if (!r.supported) return sbDirectInsert(table, list);
+  return assertRpcOk(r.data);
+}
+
+async function sbWriteRow(table, id, patch) {
+  const pin = getActivePin();
+  if (!pin) return sbDirectPatchById(table, id, patch);
+  const r = await sbTryRpc("app_write_row", {
+    p_pin: pin,
+    p_table: table,
+    p_pk: id == null ? "" : String(id),
+    p_payload: patch
+  });
+  if (!r.supported) return sbDirectPatchById(table, id, patch);
+  return assertRpcOk(r.data);
+}
+
+async function sbUpdateIds(table, ids, patch) {
+  const list = (Array.isArray(ids) ? ids : [ids]).filter(Boolean).map(String);
+  if (!list.length) return { ok: true, rows: 0 };
+  const pin = getActivePin();
+  if (!pin) {
+    for (const id of list) await sbDirectPatchById(table, id, patch);
+    return { ok: true, rows: list.length };
+  }
+  const r = await sbTryRpc("app_update_rows_by_ids", { p_pin: pin, p_table: table, p_ids: list, p_payload: patch });
+  if (!r.supported) {
+    for (const id of list) await sbDirectPatchById(table, id, patch);
+    return { ok: true, rows: list.length };
+  }
+  return assertRpcOk(r.data);
+}
+
+async function sbDeleteById(table, id) {
+  const pin = getActivePin();
+  if (!pin) return sbDirectDeleteById(table, id);
+  const r = await sbTryRpc("app_delete_row", { p_pin: pin, p_table: table, p_pk: String(id) });
+  if (!r.supported) return sbDirectDeleteById(table, id);
+  return assertRpcOk(r.data);
+}
+
+// One receipt / one SI at a time (POS void). Empty p_txn_ref selects by SI.
+async function sbUpdateSaleDoc(table, keys, patch) {
+  const opts = keys || {};
+  const pin = getActivePin();
+  if (!pin) {
+    const q = opts.txnRef
+      ? `${table}?txn_ref=eq.${encodeURIComponent(opts.txnRef)}&status=neq.VOIDED`
+      : `${table}?branch=eq.${encodeURIComponent(opts.branch || "")}&si=eq.${encodeURIComponent(opts.si || "")}&status=neq.VOIDED`;
+    return sbFetch(q, { method: "PATCH", headers: { "Prefer": "return=minimal" }, body: patch });
+  }
+  const r = await sbTryRpc("app_update_sale_doc", {
+    p_pin: pin,
+    p_table: table,
+    p_txn_ref: opts.txnRef || "",
+    p_si: opts.si || "",
+    p_branch: opts.branch || "",
+    p_payload: patch
+  });
+  if (!r.supported) {
+    const q = opts.txnRef
+      ? `${table}?txn_ref=eq.${encodeURIComponent(opts.txnRef)}&status=neq.VOIDED`
+      : `${table}?branch=eq.${encodeURIComponent(opts.branch || "")}&si=eq.${encodeURIComponent(opts.si || "")}&status=neq.VOIDED`;
+    return sbFetch(q, { method: "PATCH", headers: { "Prefer": "return=minimal" }, body: patch });
+  }
+  return assertRpcOk(r.data);
+}
+
+// Admin backup restore. Returns null when the RPC is not installed yet so the
+// caller can use the legacy upsert path.
+async function sbRestoreRows(table, rows) {
+  const list = Array.isArray(rows) ? rows : [rows];
+  if (!list.length) return { ok: true, rows: 0 };
+  const pin = getActivePin();
+  if (!pin) return null;
+  const r = await sbTryRpc("admin_restore_rows", { p_admin_pin: pin, p_table: table, p_rows: list });
+  if (!r.supported) return null;
+  return assertRpcOk(r.data);
+}
+
+// Admin/Boss access logsheet. Returns null when the RPC is not installed yet.
+async function sbListAccessLogs(limit = 2000) {
+  const pin = getActivePin();
+  if (!pin) return null;
+  const r = await sbTryRpc("list_access_logs", { p_pin: pin, p_limit: limit });
+  if (!r.supported) return null;
+  const data = assertRpcOk(r.data);
+  return Array.isArray(data.logs) ? data.logs : [];
 }
 
 // =========================================================================

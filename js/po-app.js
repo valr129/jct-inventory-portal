@@ -893,11 +893,7 @@ async function submitPoBatchToSupabase() {
   const btn = $("btnSubmitPoBatch");
   btn.disabled = true; btn.textContent = "Saving PO...";
   try {
-    await sbFetch("purchase_orders", {
-      method: "POST",
-      headers: { "Prefer": "return=minimal" },
-      body: payloads
-    });
+    await sbInsertRows("purchase_orders", payloads);
     $("createPoModal").classList.add("hidden");
     await syncAllData(false);
     toast(`✅ Saved Purchase Order ${poNo} (${payloads.length} lines)!`);
@@ -1023,27 +1019,19 @@ async function submitReceiveDrToSupabase() {
   const btn = $("btnSubmitReceiveDr");
   btn.disabled = true; btn.textContent = "Saving Delivery...";
   try {
-    await sbFetch("deliveries_received", {
-      method: "POST",
-      headers: { "Prefer": "return=minimal" },
-      body: payloads
-    });
+    await sbInsertRows("deliveries_received", payloads);
 
     if (state.linkedPoObj && state.linkedPoObj.id) {
       const po = state.linkedPoObj;
       const newServed = po.servedQty + totalReceivedQty;
       const newBal = Math.max(0, po.qty - newServed);
       const newStatus = newBal <= 0 ? "FULLY SERVED" : "PARTIALLY SERVED";
-      await sbFetch(`purchase_orders?id=eq.${encodeURIComponent(po.id)}`, {
-        method: "PATCH",
-        headers: { "Prefer": "return=minimal" },
-        body: {
+      await sbWriteRow("purchase_orders", po.id, {
           served_qty: newServed,
           bal_qty: newBal,
           served_amt: round2(newServed * po.unitCost),
           bal_amt: round2(newBal * po.unitCost),
           status: newStatus
-        }
       });
     }
 

@@ -118,11 +118,7 @@ window.JCTPinReset = (() => {
   async function loadPendingForAdmin(activeUser) {
     if (!isAdminOnly(activeUser) || !activeUser?.pin) { modState.requests = []; return []; }
     try {
-      const { data } = await sbFetch("rpc/admin_list_pin_reset_requests", {
-        method: "POST",
-        body: { p_admin_pin: activeUser.pin, p_status: "PENDING" }
-      });
-      modState.requests = Array.isArray(data) ? data : [];
+      modState.requests = await sbAdminListResetRequests(activeUser.pin, "PENDING");
     } catch (_) { modState.requests = []; }
     return modState.requests;
   }
@@ -186,8 +182,7 @@ window.JCTPinReset = (() => {
     refreshIcons();
 
     try {
-      const { data } = await sbFetch("rpc/admin_list_users", { method: "POST", body: { p_admin_pin: activeUser.pin } });
-      if (Array.isArray(data)) modState.adminUsers = data;
+      modState.adminUsers = await sbAdminListUsers(activeUser.pin);
     } catch (_) {}
 
     const users = modState.adminUsers;
@@ -239,17 +234,14 @@ window.JCTPinReset = (() => {
     if (btnCanc) btnCanc.disabled = true;
 
     try {
-      const { data } = await sbFetch("rpc/admin_resolve_pin_reset_request", {
-        method: "POST",
-        body: {
-          p_admin_pin: activeUser.pin,
-          p_request_id: req.id,
-          p_action: action,
-          p_target_user_id: action === "APPROVE" ? targetUserId : null,
-          p_new_pin: action === "APPROVE" ? newPin : null,
-          p_remarks: remarks
-        }
-      });
+      const data = await sbAdminResolveResetRequest(
+        activeUser.pin,
+        req.id,
+        action,
+        action === "APPROVE" ? targetUserId : null,
+        action === "APPROVE" ? newPin : null,
+        remarks
+      );
 
       if (action === "APPROVE" && data?.updated_self) {
         activeUser.pin = newPin;

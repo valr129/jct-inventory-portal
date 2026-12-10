@@ -1173,10 +1173,7 @@ async function submitTransferRequest() {
   btn.disabled = true; btn.textContent = "Submitting Request...";
 
   try {
-    await sbFetch("stock_transfers", {
-      method: "POST",
-      headers: { "Prefer": "return=minimal" },
-      body: [{
+    await sbInsertRows("stock_transfers", [{
         id: `tr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         txn_ref: txnRef,
         transfer_date: date,
@@ -1193,8 +1190,7 @@ async function submitTransferRequest() {
         notes,
         created_by: requester,
         created_at_ms: Date.now()
-      }]
-    });
+    }]);
 
     $("trImei").value = "";
     $("trCode").value = "";
@@ -1217,11 +1213,7 @@ async function approveTransfer(trId, btnEl) {
   const approver = state.activeUser?.name || "APPROVER";
   if (btnEl) { btnEl.disabled = true; btnEl.textContent = "..."; }
   try {
-    await sbFetch(`stock_transfers?id=eq.${encodeURIComponent(trId)}`, {
-      method: "PATCH",
-      headers: { "Prefer": "return=minimal" },
-      body: { status: "IN_TRANSIT", approved_by: approver, approved_at_ms: Date.now() }
-    });
+    await sbWriteRow("stock_transfers", trId, { status: "IN_TRANSIT", approved_by: approver, approved_at_ms: Date.now() });
     await syncAllInventory(false);
     toast("🚚 Transfer Approved! Stock deducted from source branch & marked IN TRANSIT.");
   } catch (err) {
@@ -1249,11 +1241,7 @@ async function confirmRejectTransfer() {
   const btn = $("btnConfirmRejectTransfer");
   if (btn) btn.disabled = true;
   try {
-    await sbFetch(`stock_transfers?id=eq.${encodeURIComponent(trId)}`, {
-      method: "PATCH",
-      headers: { "Prefer": "return=minimal" },
-      body: { status: "REJECTED", approved_by: approver, approved_at_ms: Date.now(), reject_reason: reason }
-    });
+    await sbWriteRow("stock_transfers", trId, { status: "REJECTED", approved_by: approver, approved_at_ms: Date.now(), reject_reason: reason });
     $("rejectTransferModal").classList.add("hidden");
     state.pendingRejectTransferId = "";
     await syncAllInventory(false);
@@ -1270,11 +1258,7 @@ async function confirmReceiveTransfer(trId, btnEl) {
   const receiver = state.activeUser?.name || "RECEIVER";
   if (btnEl) { btnEl.disabled = true; btnEl.textContent = "..."; }
   try {
-    await sbFetch(`stock_transfers?id=eq.${encodeURIComponent(trId)}`, {
-      method: "PATCH",
-      headers: { "Prefer": "return=minimal" },
-      body: { status: "COMPLETED", received_by: receiver, received_at_ms: Date.now() }
-    });
+    await sbWriteRow("stock_transfers", trId, { status: "COMPLETED", received_by: receiver, received_at_ms: Date.now() });
     await syncAllInventory(false);
     toast("✅ Transfer physically received! Unit added to branch SOH & marked AVAILABLE.");
   } catch (err) {
@@ -1287,7 +1271,7 @@ async function confirmReceiveTransfer(trId, btnEl) {
 async function deleteTransfer(trId, btnEl) {
   if (btnEl) btnEl.disabled = true;
   try {
-    await sbFetch(`stock_transfers?id=eq.${encodeURIComponent(trId)}`, { method: "DELETE" });
+    await sbDeleteById("stock_transfers", trId);
     state.armedDeleteKey = "";
     await syncAllInventory(false);
     toast("Transfer record deleted.");
@@ -1482,11 +1466,7 @@ async function savePCountBatchToSupabase() {
   const btn = $("btnSavePCountBatch");
   btn.disabled = true; btn.textContent = "Uploading Batch...";
   try {
-    await sbFetch("physical_counts", {
-      method: "POST",
-      headers: { "Prefer": "return=minimal" },
-      body: payloads
-    });
+    await sbInsertRows("physical_counts", payloads);
     state.pendingPcRows = [];
     state.pendingPcFileName = "";
     $("pcPreviewCard").classList.add("hidden");
@@ -1505,7 +1485,7 @@ async function deletePCountRow(id, btnEl) {
   if (!hasPermission(state.activeUser, "inv_pcount")) { toast("Not authorized to delete P.Count entries."); return; }
   if (btnEl) btnEl.disabled = true;
   try {
-    await sbFetch(`physical_counts?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+    await sbDeleteById("physical_counts", id);
     state.armedDeleteKey = "";
     await syncAllInventory(false);
     toast("Physical count row deleted.");
@@ -1727,10 +1707,7 @@ async function submitDefectiveUnit() {
   btn.disabled = true; btn.textContent = "Saving...";
 
   try {
-    await sbFetch("defective_units", {
-      method: "POST",
-      headers: { "Prefer": "return=minimal" },
-      body: [{
+    await sbInsertRows("defective_units", [{
         id: `def_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         txn_ref: txnRef,
         reported_date: date,
@@ -1745,8 +1722,7 @@ async function submitDefectiveUnit() {
         rma_ref: rma,
         reported_by: reporter,
         created_at_ms: Date.now()
-      }]
-    });
+    }]);
 
     $("defImei").value = "";
     $("defCode").value = "";
@@ -1766,11 +1742,7 @@ async function submitDefectiveUnit() {
 async function updateDefectiveStatus(id, newStatus) {
   if (!hasPermission(state.activeUser, "inv_defective")) { toast("Not authorized to update defective units."); return; }
   try {
-    await sbFetch(`defective_units?id=eq.${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      headers: { "Prefer": "return=minimal" },
-      body: { status: newStatus }
-    });
+    await sbWriteRow("defective_units", id, { status: newStatus });
     await syncAllInventory(false);
     toast(`Updated defective status to ${newStatus}!`);
   } catch (err) {
@@ -1782,7 +1754,7 @@ async function deleteDefectiveRow(id, btnEl) {
   if (!hasPermission(state.activeUser, "inv_defective")) { toast("Not authorized to delete defective units."); return; }
   if (btnEl) btnEl.disabled = true;
   try {
-    await sbFetch(`defective_units?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+    await sbDeleteById("defective_units", id);
     state.armedDeleteKey = "";
     await syncAllInventory(false);
     toast("Defective record deleted.");

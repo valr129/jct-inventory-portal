@@ -1107,11 +1107,7 @@ async function approveTransferFromHome(trId) {
   const btn = $("btnInspApprove");
   if (btn) { btn.disabled = true; btn.textContent = "Approving..."; }
   try {
-    await sbFetch(`stock_transfers?id=eq.${encodeURIComponent(trId)}`, {
-      method: "PATCH",
-      headers: { "Prefer": "return=minimal" },
-      body: { status: "IN_TRANSIT", approved_by: approver, approved_at_ms: Date.now() }
-    });
+    await sbWriteRow("stock_transfers", trId, { status: "IN_TRANSIT", approved_by: approver, approved_at_ms: Date.now() });
     $("transferInspectModal").classList.add("hidden");
     await refreshEverything(false);
     toast("🚚 Approved! Stock deducted from source branch & marked IN TRANSIT.");
@@ -1128,11 +1124,7 @@ async function rejectTransferFromHome(trId) {
   const btn = $("btnInspReject");
   if (btn) { btn.disabled = true; btn.textContent = "Rejecting..."; }
   try {
-    await sbFetch(`stock_transfers?id=eq.${encodeURIComponent(trId)}`, {
-      method: "PATCH",
-      headers: { "Prefer": "return=minimal" },
-      body: { status: "REJECTED", approved_by: approver, approved_at_ms: Date.now(), reject_reason: reason }
-    });
+    await sbWriteRow("stock_transfers", trId, { status: "REJECTED", approved_by: approver, approved_at_ms: Date.now(), reject_reason: reason });
     $("transferInspectModal").classList.add("hidden");
     await refreshEverything(false);
     toast("❌ Stock transfer request rejected.");
@@ -1148,11 +1140,7 @@ async function confirmReceiveTransferFromHome(trId) {
   const btn = $("btnInspReceive");
   if (btn) { btn.disabled = true; btn.textContent = "Confirming..."; }
   try {
-    await sbFetch(`stock_transfers?id=eq.${encodeURIComponent(trId)}`, {
-      method: "PATCH",
-      headers: { "Prefer": "return=minimal" },
-      body: { status: "COMPLETED", received_by: receiver, received_at_ms: Date.now() }
-    });
+    await sbWriteRow("stock_transfers", trId, { status: "COMPLETED", received_by: receiver, received_at_ms: Date.now() });
     $("transferInspectModal").classList.add("hidden");
     await refreshEverything(false);
     toast("✅ Transfer physically received! Unit added to branch SOH & marked AVAILABLE.");
@@ -1687,7 +1675,8 @@ async function loadMonitorAndCheckinBoard(silent = false) {
   if (!isAdminOrBoss(state.activeUser)) return;
   if (!silent) $("logsSpinIcon")?.classList.add("spin");
   try {
-    state.accessLogs = await sbFetchAllPages("site_access_logs?select=*&order=time_in.desc", 15);
+    const secureLogs = await sbListAccessLogs(2000);
+    state.accessLogs = secureLogs || await sbFetchAllPages("site_access_logs?select=*&order=time_in.desc", 15);
     renderBranchCheckinBoard();
     renderMonitorModal();
   } catch (err) {

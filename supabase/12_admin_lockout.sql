@@ -5,28 +5,36 @@
 -- WHY
 --   Phase 1 added a server-side lockout to verify_staff_pin only. The admin
 --   RPCs (admin_list_users, admin_save_user, admin_delete_user,
---   admin_upsert_config_row, admin_delete_config_row, ...) call
---   verify_admin_pin_internal directly, which had NO attempt counter. A short
---   ADMIN PIN could therefore be brute-forced through those RPCs.
+--   admin_upsert_config_row, ...) call verify_admin_pin_internal directly,
+--   which had NO attempt counter.
+--
+--   IMPORTANT POSTGRES DETAIL
+--   A wrong PIN used to make the admin RPC raise "Unauthorized". An exception
+--   rolls back everything the guard wrote, including the failure counter, so a
+--   plain counter inside verify_admin_pin_internal can never work while the
+--   caller raises. That is why this file adds *_v2 wrappers: on a wrong PIN
+--   they return a normal JSON object {ok:false,...} instead of raising, so the
+--   failed-attempt row commits.
 --
 -- WHAT THIS DOES
 --   1. Adds lock_count to pin_login_attempts (escalating lockouts).
 --   2. Adds pin_guard_assert / pin_guard_fail / pin_guard_clear helpers.
 --   3. Re-creates verify_admin_pin_internal and
 --      verify_admin_or_boss_pin_internal with the lockout applied.
---
---   Admin attempts use their own counter key ("<client ip>|admin"), so a
---   failed staff login never blocks admin actions and vice versa.
+--   4. Adds JSON-returning *_v2 admin RPCs and revokes the old ones from the
+--      browser. The old functions stay as internal implementations.
 --
 -- LOCKOUT SCHEDULE
 --   5 failures -> 15 min. Each further lockout doubles:
 --   15m, 30m, 60m, 2h, 4h, 8h, 16h, 24h (cap).
 --   A successful PIN clears the counter and the escalation.
+--   Admin attempts use their own counter key ("<ip>|admin").
 --
--- SAFE TO RE-RUN
---   Yes. Functions use create or replace; the column uses if not exists.
+-- RUN ORDER
+--   Deploy the matching portal build FIRST (it calls the _v2 names and falls
+--   back while they do not exist), then run this file.
 --
--- NO FRONT-END CHANGE NEEDED. Run this whole file in Supabase SQL Editor.
+-- SAFE TO RE-RUN: yes.
 -- ============================================================================
 
 -- ---------------------------------------------------------------------------
@@ -86,10 +94,9 @@ begin
   end if;
 
   if v_row.locked_until is not null then
-    -- previous lockout has expired: start a fresh 5-attempt window
-    v_count := 1;
+    v_count := 1;                       -- previous lockout expired
   elsif v_row.last_attempt_at < now() - interval '30 minutes' then
-    v_count := 1;
+    v_count := 1;                       -- stale window
   else
     v_count := v_row.failed_count + 1;
   end if;
@@ -215,13 +222,226 @@ revoke all on function public.verify_admin_pin_internal(text) from public, anon,
 revoke all on function public.verify_admin_or_boss_pin_internal(text) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
--- 5. Confirm
+-- 5. JSON admin wrappers (the only admin path reachable from the browser)
+--    On a wrong PIN they RETURN {ok:false} instead of raising, so the failed
+--    attempt row commits and the lockout actually escalates.
+-- ---------------------------------------------------------------------------
+drop function if exists public.admin_list_users_v2(text);
+create or replace function public.admin_list_users_v2(p_admin_pin text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_users jsonb;
+begin
+  if not exists (select 1 from public.verify_admin_pin_internal(p_admin_pin)) then
+    return jsonb_build_object('ok', false, 'error', 'Unauthorized: Active ADMIN PIN required.');
+  end if;
+
+  select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb)
+    into v_users
+  from public.admin_list_users(p_admin_pin) x;
+
+  return jsonb_build_object('ok', true, 'users', v_users);
+end;
+$$;
+
+drop function if exists public.admin_save_user_v2(text, int, text, text, text, text, boolean, jsonb);
+create or replace function public.admin_save_user_v2(
+  p_admin_pin text,
+  p_id int,
+  p_name text,
+  p_pin text,
+  p_role text,
+  p_branch text,
+  p_is_active boolean,
+  p_allowed_modules jsonb default '["ALL"]'::jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_id int;
+begin
+  if not exists (select 1 from public.verify_admin_pin_internal(p_admin_pin)) then
+    return jsonb_build_object('ok', false, 'error', 'Unauthorized: Active ADMIN PIN required.');
+  end if;
+
+  v_id := public.admin_save_user(
+    p_admin_pin, p_id, p_name, p_pin, p_role, p_branch, p_is_active, p_allowed_modules
+  );
+
+  return jsonb_build_object('ok', true, 'id', v_id);
+end;
+$$;
+
+drop function if exists public.admin_delete_user_v2(text, int);
+create or replace function public.admin_delete_user_v2(p_admin_pin text, p_id int)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_deleted boolean;
+begin
+  if not exists (select 1 from public.verify_admin_pin_internal(p_admin_pin)) then
+    return jsonb_build_object('ok', false, 'error', 'Unauthorized: Active ADMIN PIN required.');
+  end if;
+
+  v_deleted := public.admin_delete_user(p_admin_pin, p_id);
+  return jsonb_build_object('ok', true, 'deleted', coalesce(v_deleted, false));
+end;
+$$;
+
+drop function if exists public.admin_list_pin_reset_requests_v2(text, text);
+create or replace function public.admin_list_pin_reset_requests_v2(
+  p_admin_pin text,
+  p_status text default 'PENDING'
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_requests jsonb;
+begin
+  if not exists (select 1 from public.verify_admin_pin_internal(p_admin_pin)) then
+    return jsonb_build_object('ok', false, 'error', 'Unauthorized: Active ADMIN PIN required.');
+  end if;
+
+  select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb)
+    into v_requests
+  from public.admin_list_pin_reset_requests(p_admin_pin, p_status) x;
+
+  return jsonb_build_object('ok', true, 'requests', v_requests);
+end;
+$$;
+
+drop function if exists public.admin_resolve_pin_reset_request_v2(text, bigint, text, int, text, text);
+create or replace function public.admin_resolve_pin_reset_request_v2(
+  p_admin_pin text,
+  p_request_id bigint,
+  p_action text,
+  p_target_user_id int default null,
+  p_new_pin text default null,
+  p_remarks text default ''
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_result jsonb;
+begin
+  if not exists (select 1 from public.verify_admin_pin_internal(p_admin_pin)) then
+    return jsonb_build_object('ok', false, 'error', 'Unauthorized: Active ADMIN PIN required.');
+  end if;
+
+  v_result := public.admin_resolve_pin_reset_request(
+    p_admin_pin, p_request_id, p_action, p_target_user_id, p_new_pin, p_remarks
+  );
+
+  return jsonb_build_object('ok', true, 'result', coalesce(v_result, '{}'::jsonb));
+end;
+$$;
+
+drop function if exists public.admin_upsert_config_row_v2(text, text, text, jsonb);
+create or replace function public.admin_upsert_config_row_v2(
+  p_admin_pin text,
+  p_table_name text,
+  p_pk_value text default '',
+  p_payload jsonb default '{}'::jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_tbl text := lower(trim(coalesce(p_table_name, '')));
+  v_is_admin boolean;
+  v_is_boss boolean := false;
+  v_out_id int;
+begin
+  v_is_admin := exists (select 1 from public.verify_admin_pin_internal(p_admin_pin));
+
+  if not v_is_admin then
+    if v_tbl = 'pos_announcements' then
+      v_is_boss := exists (select 1 from public.verify_admin_or_boss_pin_internal(p_admin_pin));
+    end if;
+    if not v_is_boss then
+      return jsonb_build_object('ok', false, 'error', 'Unauthorized: Active ADMIN PIN required.');
+    end if;
+  end if;
+
+  v_out_id := public.admin_upsert_config_row(p_admin_pin, p_table_name, p_pk_value, p_payload);
+  return jsonb_build_object('ok', true, 'id', v_out_id);
+end;
+$$;
+
+drop function if exists public.admin_delete_config_row_v2(text, text, text);
+create or replace function public.admin_delete_config_row_v2(
+  p_admin_pin text,
+  p_table_name text,
+  p_pk_value text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_deleted boolean;
+begin
+  if not exists (select 1 from public.verify_admin_pin_internal(p_admin_pin)) then
+    return jsonb_build_object('ok', false, 'error', 'Unauthorized: Active ADMIN PIN required.');
+  end if;
+
+  v_deleted := public.admin_delete_config_row(p_admin_pin, p_table_name, p_pk_value);
+  return jsonb_build_object('ok', true, 'deleted', coalesce(v_deleted, false));
+end;
+$$;
+
+-- The old PIN-in-URL functions become internal implementations.
+revoke execute on function public.admin_list_users(text) from public, anon, authenticated;
+revoke execute on function public.admin_save_user(text, int, text, text, text, text, boolean, jsonb) from public, anon, authenticated;
+revoke execute on function public.admin_delete_user(text, int) from public, anon, authenticated;
+revoke execute on function public.admin_list_pin_reset_requests(text, text) from public, anon, authenticated;
+revoke execute on function public.admin_resolve_pin_reset_request(text, bigint, text, int, text, text) from public, anon, authenticated;
+revoke execute on function public.admin_upsert_config_row(text, text, text, jsonb) from public, anon, authenticated;
+revoke execute on function public.admin_delete_config_row(text, text, text) from public, anon, authenticated;
+
+-- Browser-facing grants
+grant execute on function public.admin_list_users_v2(text) to anon, authenticated;
+grant execute on function public.admin_save_user_v2(text, int, text, text, text, text, boolean, jsonb) to anon, authenticated;
+grant execute on function public.admin_delete_user_v2(text, int) to anon, authenticated;
+grant execute on function public.admin_list_pin_reset_requests_v2(text, text) to anon, authenticated;
+grant execute on function public.admin_resolve_pin_reset_request_v2(text, bigint, text, int, text, text) to anon, authenticated;
+grant execute on function public.admin_upsert_config_row_v2(text, text, text, jsonb) to anon, authenticated;
+grant execute on function public.admin_delete_config_row_v2(text, text, text) to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 6. Confirm
 -- ---------------------------------------------------------------------------
 select
-  (select count(*) from public.pin_login_attempts) as tracked_clients,
   (select count(*) from pg_proc p
      join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
       and p.proname in ('pin_guard_assert', 'pin_guard_fail', 'pin_guard_clear',
                         'verify_admin_pin_internal', 'verify_admin_or_boss_pin_internal')
-  ) as functions_present;
+  ) as guard_functions,
+  (select count(*) from pg_proc p
+     join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname like 'admin\_%\_v2'
+  ) as admin_v2_functions;
+
+-- Make the new functions visible to PostgREST immediately.
+notify pgrst, 'reload schema';
+

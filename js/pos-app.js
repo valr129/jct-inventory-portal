@@ -1461,10 +1461,7 @@ async function submitEodReportToSupabase() {
   const btn = $("btnSubmitEod");
   btn.disabled = true; btn.textContent = "Submitting EOD...";
   try {
-    await supabaseRestFetch("eod_reports", {
-      method: "POST",
-      headers: { "Prefer": "return=minimal" },
-      body: [{
+    await sbInsertRows("eod_reports", [{
         id: `eod_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         txn_ref: txnRef,
         eod_date: s.date,
@@ -1487,8 +1484,7 @@ async function submitEodReportToSupabase() {
         notes,
         status: "SUBMITTED",
         created_at_ms: Date.now()
-      }]
-    });
+    }]);
     $("eodModal").classList.add("hidden");
     toast(`✅ Official EOD Report (${txnRef}) submitted to Supabase!`);
   } catch (err) {
@@ -1894,30 +1890,19 @@ async function saveDocumentToSupabase() {
       const rsv = state.pulledReservation;
       const rsvIds = rsv.rows.map(r => r.id).filter(Boolean);
       for (const rid of rsvIds) {
-        await supabaseRestFetch(`${SUPABASE_TABLE}?id=eq.${encodeURIComponent(rid)}`, {
-          method: "PATCH",
-          headers: { "Prefer": "return=minimal" },
-          body: { status: "CONVERTED", ref_si: `${si} (${txnRef})` }
-        });
+        await sbWriteRow(SUPABASE_TABLE, rid, { status: "CONVERTED", ref_si: `${si} (${txnRef})` });
         convertedReservationIds.push(rid);
       }
     }
 
-    await supabaseRestFetch(SUPABASE_TABLE, {
-      method: "POST",
-      headers: { "Prefer": "return=minimal" },
-      body: payloads
-    });
+    await sbInsertRows(SUPABASE_TABLE, payloads);
 
     // Auto-route to Module 2 (Defective / RMA) if Sales Return reason contains "defective"
     let autoDefectiveRef = "";
     if (state.docType === "SALES RETURN" && state.matchedReturnSale && isReasonDefective(returnReason)) {
       const sold = state.matchedReturnSale;
       autoDefectiveRef = generateUniqueTxnRef("DEF", branch, date);
-      await supabaseRestFetch("defective_units", {
-        method: "POST",
-        headers: { "Prefer": "return=minimal" },
-        body: [{
+      await sbInsertRows("defective_units", [{
           id: `def_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           txn_ref: autoDefectiveRef,
           reported_date: date,
@@ -1932,8 +1917,7 @@ async function saveDocumentToSupabase() {
           rma_ref: sold.si || txnRef,
           reported_by: state.activeUser?.name || fl,
           created_at_ms: Date.now()
-        }]
-      });
+      }]);
     }
 
     state.lastSavedRef = txnRef;
@@ -1952,11 +1936,7 @@ async function saveDocumentToSupabase() {
   } catch (err) {
     if (convertedReservationIds.length) {
       for (const rid of convertedReservationIds) {
-        await supabaseRestFetch(`${SUPABASE_TABLE}?id=eq.${encodeURIComponent(rid)}`, {
-          method: "PATCH",
-          headers: { "Prefer": "return=minimal" },
-          body: { status: "ACTIVE", ref_si: "" }
-        }).catch(() => {});
+        await sbWriteRow(SUPABASE_TABLE, rid, { status: "ACTIVE", ref_si: "" }).catch(() => {});
       }
       await fetchSupabaseRows(false, true);
     }
@@ -2123,13 +2103,14 @@ async function confirmVoid(whole = false) {
   const r = state.pendingVoidRow;
   if (!r) return;
   const reason = $("inVoidReason").value.trim() || "Cancelled";
-  const q = whole
-    ? (r.txnRef
-      ? `${SUPABASE_TABLE}?txn_ref=eq.${encodeURIComponent(r.txnRef)}&status=neq.VOIDED`
-      : `${SUPABASE_TABLE}?branch=eq.${encodeURIComponent(r.branch)}&si=eq.${encodeURIComponent(r.si)}&status=neq.VOIDED`)
-    : `${SUPABASE_TABLE}?id=eq.${encodeURIComponent(r.id)}`;
   try {
-    await supabaseRestFetch(q, { method: "PATCH", headers: { "Prefer": "return=minimal" }, body: { status: "VOIDED", void_reason: reason, notes: "VOID: " + reason } });
+    if (whole) {
+      await sbUpdateSaleDoc(SUPABASE_TABLE, { txnRef: r.txnRef, si: r.si, branch: r.branch }, {
+        status: "VOIDED", void_reason: reason, notes: "VOID: " + reason
+      });
+    } else {
+      await sbWriteRow(SUPABASE_TABLE, r.id, { status: "VOIDED", void_reason: reason, notes: "VOID: " + reason });
+    }
     $("voidModal").classList.add("hidden");
     await fetchSupabaseRows(false, true);
     toast("Marked VOID & unlocked IMEI!");
@@ -2140,7 +2121,7 @@ async function confirmDeleteRow() {
   const r = state.pendingVoidRow;
   if (!r) return;
   try {
-    await supabaseRestFetch(`${SUPABASE_TABLE}?id=eq.${encodeURIComponent(r.id)}`, { method: "DELETE" });
+    await sbDeleteById(SUPABASE_TABLE, r.id);
     $("voidModal").classList.add("hidden");
     await fetchSupabaseRows(false, true);
     toast("Row deleted from Supabase.");

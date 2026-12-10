@@ -623,15 +623,19 @@ async function loadActiveTable(showToastMsg = false) {
     let rows = [];
     if (state.activeTableKey === "pos_users") {
       try {
-        const { data } = await sbFetch("rpc/admin_list_users", {
-          method: "POST",
-          body: { p_admin_pin: state.activeUser?.pin || "" }
-        });
-        rows = Array.isArray(data) ? data : [];
+        rows = await sbAdminListUsers(state.activeUser?.pin || "");
       } catch (err) {
         // pos_users is RLS-protected; the RPC is the only supported read path.
         rows = [];
         if (showToastMsg) toast("Users list: " + (err.message || "Active ADMIN PIN required"));
+      }
+    } else if (state.activeTableKey === "site_access_logs") {
+      try {
+        const secureLogs = await sbListAccessLogs(2000);
+        rows = secureLogs || await sbFetchAllPages(`${state.activeTableKey}?select=*&order=${cfg.orderBy}`, 20);
+      } catch (err) {
+        rows = [];
+        if (showToastMsg) toast("Access logs: " + (err.message || "Active ADMIN or BOSS PIN required"));
       }
     } else {
       rows = await sbFetchAllPages(`${state.activeTableKey}?select=*&order=${cfg.orderBy}`, 20);
@@ -866,19 +870,16 @@ async function saveSingleDirtyRow(pkStr) {
       const merged = { ...localRow, ...patch };
       const mods = parseAllowedModules(merged.allowed_modules);
       const newPin = String(merged.pin || "").trim();
-      await sbFetch("rpc/admin_save_user", {
-        method: "POST",
-        body: {
-          p_admin_pin: state.activeUser?.pin || "",
-          p_id: Number(pkStr),
-          p_name: String(merged.name || "").toUpperCase(),
-          p_pin: newPin,
-          p_role: String(merged.role || "STAFF").toUpperCase(),
-          p_branch: String(merged.branch || "ALL").toUpperCase(),
-          p_is_active: Boolean(merged.is_active),
-          p_allowed_modules: mods
-        }
-      });
+      await sbAdminSaveUser(
+        state.activeUser?.pin || "",
+        Number(pkStr),
+        String(merged.name || "").toUpperCase(),
+        newPin,
+        String(merged.role || "STAFF").toUpperCase(),
+        String(merged.branch || "ALL").toUpperCase(),
+        Boolean(merged.is_active),
+        mods
+      );
       if (Number(pkStr) === Number(state.activeUser?.id) && newPin) {
         state.activeUser.pin = newPin;
         writeCachedPinUser(newPin, state.activeUser);
@@ -907,11 +908,7 @@ async function saveSingleDirtyRow(pkStr) {
           patch.status = bal <= 0 && served > 0 ? "FULLY SERVED" : (served > 0 ? "PARTIALLY SERVED" : "UNSERVED");
         }
       }
-      await sbFetch(`${state.activeTableKey}?${cfg.pk}=eq.${encodeURIComponent(pkStr)}`, {
-        method: "PATCH",
-        headers: { "Prefer": "return=minimal" },
-        body: patch
-      });
+      await sbWriteRow(state.activeTableKey, pkStr, patch);
     }
     const localRow = state.rows.find(r => String(r[cfg.pk]) === pkStr);
     if (localRow) Object.assign(localRow, patch);
@@ -944,14 +941,11 @@ async function deleteSingleRow(pkStr) {
   if (!cfg) return;
   try {
     if (state.activeTableKey === "pos_users") {
-      await sbFetch("rpc/admin_delete_user", {
-        method: "POST",
-        body: { p_admin_pin: state.activeUser?.pin || "", p_id: Number(pkStr) }
-      });
+      await sbAdminDeleteUser(state.activeUser?.pin || "", Number(pkStr));
     } else if (LOCKED_CONFIG_TABLES.has(state.activeTableKey)) {
       await sbDeleteConfigRow(state.activeUser?.pin || "", state.activeTableKey, pkStr);
     } else {
-      await sbFetch(`${state.activeTableKey}?${cfg.pk}=eq.${encodeURIComponent(pkStr)}`, { method: "DELETE" });
+      await sbDeleteById(state.activeTableKey, pkStr);
     }
     state.rows = state.rows.filter(r => String(r[cfg.pk]) !== pkStr);
     delete state.dirtyMap[pkStr];
@@ -1140,19 +1134,16 @@ async function submitRowModal() {
 
   try {
     if (state.activeTableKey === "pos_users") {
-      await sbFetch("rpc/admin_save_user", {
-        method: "POST",
-        body: {
-          p_admin_pin: state.activeUser?.pin || "",
-          p_id: state.modalMode === "EDIT" ? Number(state.modalPk) : 0,
-          p_name: payload.name,
-          p_pin: payload.pin || "",
-          p_role: payload.role,
-          p_branch: payload.branch,
-          p_is_active: Boolean(payload.is_active),
-          p_allowed_modules: payload.allowed_modules || ["ALL"]
-        }
-      });
+      await sbAdminSaveUser(
+        state.activeUser?.pin || "",
+        state.modalMode === "EDIT" ? Number(state.modalPk) : 0,
+        payload.name,
+        payload.pin || "",
+        payload.role,
+        payload.branch,
+        Boolean(payload.is_active),
+        payload.allowed_modules || ["ALL"]
+      );
       if (state.modalMode === "EDIT" && Number(state.modalPk) === Number(state.activeUser?.id) && payload.pin) {
         state.activeUser.pin = payload.pin;
         writeCachedPinUser(payload.pin, state.activeUser);
@@ -1201,11 +1192,7 @@ async function submitRowModal() {
         payload.model = payload.exact_item_code;
         payload.received_by = state.activeUser?.name || "ADMIN";
       }
-      await sbFetch(state.activeTableKey, {
-        method: "POST",
-        headers: { "Prefer": "return=minimal" },
-        body: [payload]
-      });
+      await sbInsertRows(state.activeTableKey, [payload]);
     } else {
       if (state.activeTableKey === "purchase_orders") {
         const qty = Math.max(0, Number(payload.qty) || 0);
@@ -1217,11 +1204,7 @@ async function submitRowModal() {
         payload.served_amt = round2(served * cost);
         payload.bal_amt = round2(bal * cost);
       }
-      await sbFetch(`${state.activeTableKey}?${cfg.pk}=eq.${encodeURIComponent(state.modalPk)}`, {
-        method: "PATCH",
-        headers: { "Prefer": "return=minimal" },
-        body: payload
-      });
+      await sbWriteRow(state.activeTableKey, state.modalPk, payload);
     }
 
     $("rowEditorModal").classList.add("hidden");
@@ -1286,14 +1269,11 @@ async function bulkDeleteSelected() {
     for (const pk of pks) {
       try {
         if (state.activeTableKey === "pos_users") {
-          await sbFetch("rpc/admin_delete_user", {
-            method: "POST",
-            body: { p_admin_pin: state.activeUser?.pin || "", p_id: Number(pk) }
-          });
+          await sbAdminDeleteUser(state.activeUser?.pin || "", Number(pk));
         } else if (LOCKED_CONFIG_TABLES.has(state.activeTableKey)) {
           await sbDeleteConfigRow(state.activeUser?.pin || "", state.activeTableKey, pk);
         } else {
-          await sbFetch(`${state.activeTableKey}?${cfg.pk}=eq.${encodeURIComponent(pk)}`, { method: "DELETE" });
+          await sbDeleteById(state.activeTableKey, pk);
         }
         okCount++;
       } catch (_) {
@@ -1329,11 +1309,7 @@ async function bulkChangeStatus() {
         if (LOCKED_CONFIG_TABLES.has(state.activeTableKey)) {
           await sbUpsertConfigRow(state.activeUser?.pin || "", state.activeTableKey, pk, { status: newStatus });
         } else {
-          await sbFetch(`${state.activeTableKey}?${cfg.pk}=eq.${encodeURIComponent(pk)}`, {
-            method: "PATCH",
-            headers: { "Prefer": "return=minimal" },
-            body: { status: newStatus }
-          });
+          await sbWriteRow(state.activeTableKey, pk, { status: newStatus });
         }
         okCount++;
       } catch (_) {
@@ -1402,11 +1378,7 @@ async function createFullBackup() {
       try {
         let rows = [];
         if (table === "pos_users") {
-          const { data } = await sbFetch("rpc/admin_list_users", {
-            method: "POST",
-            body: { p_admin_pin: state.activeUser?.pin || "" }
-          });
-          rows = Array.isArray(data) ? data : [];
+          rows = await sbAdminListUsers(state.activeUser?.pin || "");
         } else {
           rows = await sbFetchAllPages(`${table}?select=*&order=id.asc`, 20);
         }
@@ -1512,19 +1484,16 @@ async function restoreFromBackup() {
           try {
             const rawPin = String(row.pin || "").trim();
             const safePin = /^[0-9]{6,8}$/.test(rawPin) ? rawPin : "";
-            await sbFetch("rpc/admin_save_user", {
-              method: "POST",
-              body: {
-                p_admin_pin: adminPin,
-                p_id: Number(row.id) || 0,
-                p_name: String(row.name || "").toUpperCase(),
-                p_pin: safePin,
-                p_role: String(row.role || "STAFF").toUpperCase(),
-                p_branch: String(row.branch || "ALL").toUpperCase(),
-                p_is_active: row.is_active !== false,
-                p_allowed_modules: parseAllowedModules(row.allowed_modules)
-              }
-            });
+            await sbAdminSaveUser(
+              adminPin,
+              Number(row.id) || 0,
+              String(row.name || "").toUpperCase(),
+              safePin,
+              String(row.role || "STAFF").toUpperCase(),
+              String(row.branch || "ALL").toUpperCase(),
+              row.is_active !== false,
+              parseAllowedModules(row.allowed_modules)
+            );
             restored++;
           } catch (_) {
             errors++;
@@ -1550,13 +1519,23 @@ async function restoreFromBackup() {
       for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
         const chunk = rows.slice(i, i + CHUNK_SIZE);
         try {
+          // Phase 2: PIN-checked admin restore RPC (falls back to the legacy
+          // PostgREST upsert until 13_phase2_write_guard.sql is applied).
+          const viaRpc = await sbRestoreRows(tableName, chunk);
+          if (viaRpc) {
+            restored += chunk.length;
+            continue;
+          }
           await sbFetch(`${tableName}?on_conflict=${encodeURIComponent(pk)}`, {
             method: "POST",
             headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
             body: chunk
           });
           restored += chunk.length;
-        } catch (_) {
+        } catch (err) {
+          // A rejected PIN / locked scope must stop the restore, not silently
+          // retry every row through the legacy path.
+          if (err && err.rpcRejected) throw err;
           for (const row of chunk) {
             try {
               await sbFetch(`${tableName}?on_conflict=${encodeURIComponent(pk)}`, {

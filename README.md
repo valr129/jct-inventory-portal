@@ -109,29 +109,52 @@ URL like `/rest/v1/rpc/verify_staff_pin` is PostgREST, not part of the name):
 | RPC | Purpose |
 |-----|---------|
 | `verify_staff_pin(p_pin text)` | PIN login (bcrypt + server-side lockout) |
-| `admin_list_users(p_admin_pin text)` | System Control → Users list (never returns PINs) |
-| `admin_save_user(p_admin_pin, p_id int, …)` | System Control → add / edit user |
-| `admin_delete_user(p_admin_pin text, p_id int)` | System Control → delete user |
-| `admin_upsert_config_row(p_admin_pin, p_table_name, p_pk_value, p_payload)` | Save reference/config tables |
-| `admin_delete_config_row(p_admin_pin, p_table_name, p_pk_value)` | Delete reference/config rows |
+| `admin_list_users_v2(p_admin_pin text)` | System Control → Users list (never returns PINs) |
+| `admin_save_user_v2(p_admin_pin, p_id int, …)` | System Control → add / edit user |
+| `admin_delete_user_v2(p_admin_pin text, p_id int)` | System Control → delete user |
+| `admin_upsert_config_row_v2(p_admin_pin, p_table_name, p_pk_value, p_payload)` | Save reference/config tables |
+| `admin_delete_config_row_v2(p_admin_pin, p_table_name, p_pk_value)` | Delete reference/config rows |
 | `ping_access_session(p_session_id, p_mark_offline)` | Access-log heartbeat |
 | `register_pos_frontliner(p_name, p_branch)` | Auto-register a frontliner on sale |
 | `submit_pin_reset_request(p_staff_name, p_branch, p_contact_note)` | Staff PIN reset request |
-| `admin_list_pin_reset_requests(p_admin_pin, p_status)` | Admin reset queue |
-| `admin_resolve_pin_reset_request(…)` | Approve / cancel a reset request |
+| `admin_list_pin_reset_requests_v2(p_admin_pin, p_status)` | Admin reset queue |
+| `admin_resolve_pin_reset_request_v2(…)` | Approve / cancel a reset request |
 
-### Fresh install (two scripts, run in order)
+Phase 2 operational writes (18/13) — all require an active PIN and are the only
+write path once `13_phase2_write_guard.sql` has run:
+
+| RPC | Purpose |
+|-----|---------|
+| `app_insert_rows(p_pin, p_table, p_rows jsonb)` | Bulk insert (POS ledger, P.Count batches, PO/DR lines) |
+| `app_write_row(p_pin, p_table, p_pk, p_payload jsonb)` | Insert (empty `p_pk`) or update by `id` |
+| `app_update_rows_by_ids(p_pin, p_table, p_ids text[], p_payload jsonb)` | Update many rows with one payload |
+| `app_update_sale_doc(p_pin, p_table, p_txn_ref, p_si, p_branch, p_payload jsonb)` | POS void (whole receipt or one SI) |
+| `app_delete_row(p_pin, p_table, p_pk)` | Delete one row |
+| `admin_restore_rows(p_admin_pin, p_table, p_rows jsonb)` | Backup restore (upsert by `id`) |
+| `list_access_logs(p_pin, p_limit int)` | Admin/Boss access-log read |
+
+The portal still calls the pre-Phase-2 names while the new SQL has not been
+applied, so a deploy can never outrun its database migration.
+
+### Fresh install (scripts, run in order)
 
 1. Supabase Dashboard → **SQL Editor** → **New query**
 2. Paste the whole of [`supabase/01_seed_users_and_rpcs.sql`](supabase/01_seed_users_and_rpcs.sql) and **Run**
 3. Paste the whole of [`supabase/11_phase1_security_hardening.sql`](supabase/11_phase1_security_hardening.sql) and **Run**
-4. Optional, if you use the PIN reset UI: [`supabase/10_pin_reset_requests.sql`](supabase/10_pin_reset_requests.sql)
+4. Paste the whole of [`supabase/12_admin_lockout.sql`](supabase/12_admin_lockout.sql) and **Run**
+5. Paste the whole of [`supabase/13_phase2_write_guard.sql`](supabase/13_phase2_write_guard.sql) and **Run**
+6. Optional, if you use the PIN reset UI: [`supabase/10_pin_reset_requests.sql`](supabase/10_pin_reset_requests.sql)
+
+Existing installation? Run **12** then **13** (in that order) after deploying the
+current portal build. Both are safe to re-run.
 
 `01_…sql` only creates the enum/table and seeds the three starter accounts when
 `pos_users` is empty. `11_…sql` is the single source of truth for all RPCs: it
 hashes every PIN with bcrypt, scrubs the plaintext column, adds the server-side
 lockout table, makes `site_access_logs` append-only, and locks the reference
-tables to read-only.
+tables to read-only. `12_…sql` adds the escalating admin lockout and the `_v2`
+admin RPCs. `13_…sql` moves every operational write behind a PIN-checked RPC and
+closes anon reads on the access log.
 
 ### One permanent ledger table (run once)
 
@@ -166,10 +189,11 @@ window.JCT_CONFIG = { YEAR: 2027 };
 
 - Empty tables are fine — KPIs simply show `0` until transactions exist.
 - The portal needs these RPCs: there are no built-in fallback PINs anymore.
-- The `anon` key is safe to ship only as far as RLS allows. In Phase 1 the
-  reference/config tables and `pos_users` are locked down; the transactional
-  tables (`dsr`, `purchase_orders`, …) are still readable with the anon key and
-  are the Phase 2 item.
+- The `anon` key is safe to ship only as far as RLS/grants allow. After Phase 2
+  the reference/config tables and `pos_users` are read-only for `anon`, the
+  operational tables are read-only for `anon` (writes need a PIN-checked RPC),
+  and `site_access_logs` is write-only for `anon` (reads need an Admin/Boss PIN).
+  Dashboard reads of the operational tables are still open — that is Phase 3.
 
 
 ## 🔑 Default Credentials (fresh install only)
@@ -191,16 +215,21 @@ System Control as soon as the site is live.
   scrubbed to `HASHED_<id>`.
 - `verify_staff_pin` enforces a server-side lockout (5 failures per IP = 15 min)
   and the client mirrors it in `sessionStorage`.
+- Admin RPCs (`admin_list_users_v2`, `admin_save_user_v2`, …) have their own
+  escalating lockout: 5 failures = 15 min, then 30 m, 60 m, 2 h … up to 24 h.
+  The old names are revoked from `anon` and kept only as internal implementations.
+- Operational writes (`dsr`, transfers, P.Count, defective, PO, DR, EOD) go
+  through PIN-checked `SECURITY DEFINER` RPCs with a separate `|write` lockout
+  scope. Direct `anon` INSERT/UPDATE/DELETE is revoked on those tables.
 - `site_access_logs` is append-only for `anon`; heartbeats go through
-  `ping_access_session`.
+  `ping_access_session`, and reads go through `list_access_logs` (Admin/Boss PIN).
 - Reference/config tables are read-only for `anon`; saves go through
-  `admin_upsert_config_row` / `admin_delete_config_row`.
+  `admin_upsert_config_row_v2` / `admin_delete_config_row_v2`.
 - CSP is `'self'` except Google Fonts + Supabase + Apps Script;
   `'unsafe-eval'` is still required by the vendored Tailwind runtime.
-- Known Phase 2 items: admin RPCs share the same 4–8 digit PIN space without
-  their own lockout; transactional tables are still anon-readable; PINs live in
-  browser storage while signed in. Cloudflare Access or Supabase Auth is the
-  next step.
+- Known Phase 3 items: operational dashboards are still anon-readable; PINs live
+  in browser storage while signed in; `register_pos_frontliner` has no PIN yet.
+  Cloudflare Access or Supabase Auth is the next step.
 - All pages emit `noindex, nofollow`; the portal is for internal use only.
 
 ## 📱 Supported Browsers
