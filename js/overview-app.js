@@ -100,29 +100,14 @@ function setPill(mode, text) {
 async function verifyHomeSessionPin(pin) {
   const clean = String(pin || "").trim();
   if (!clean) return null;
-  try {
-    const { data } = await sbFetch("rpc/verify_staff_pin", { method: "POST", body: { p_pin: clean } });
-    if (Array.isArray(data) && data.length > 0) {
-      const u = data[0];
-      const userObj = {
-        id: u.id,
-        name: String(u.name || "").toUpperCase(),
-        role: String(u.role || "STAFF").toUpperCase(),
-        branch: String(u.branch || "ALL").toUpperCase(),
-        allowed_modules: parseAllowedModules(u.allowed_modules),
-        pin: clean,
-        source: "RPC"
-      };
-      writeCachedPinUser(clean, userObj);
-      return userObj;
-    }
-    return null;
-  } catch (err) {
-    if (/too many failed|locked for/i.test(String(err?.message || ""))) {
-      return null;
-    }
-    return "OFFLINE_TRUST";
+  // Phase 3a: PIN -> session token, or re-validate an existing token.
+  const res = await sbLoginSession(clean);
+  if (res.ok) {
+    writeCachedPinUser(res.secret, res.user);
+    return res.user;
   }
+  if (res.network) return "OFFLINE_TRUST";
+  return null;
 }
 
 function applyVerifiedUserToUi(user) {

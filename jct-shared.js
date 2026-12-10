@@ -396,17 +396,19 @@ async function sbDeleteConfigRow(adminPin, tableName, pkValue) {
 // to the legacy direct PostgREST calls so a portal deploy can never outrun
 // its database migration.
 // =========================================================================
+// Returns the credential to send as p_pin / p_admin_pin: a session token when
+// Phase 3a is live, otherwise the legacy PIN. Callers do not need to care.
 function getActivePin() {
   try {
     const sess = readSharedHomeSession();
-    if (sess && sess.pin) return String(sess.pin);
+    if (sess && (sess.token || sess.pin)) return String(sess.token || sess.pin);
   } catch (_) {}
   try {
     const raw = sessionStorage.getItem(CACHE_PIN_VERIFY_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.pin && (Date.now() - (parsed.verifiedAt || 0)) < 600000) {
-        return String(parsed.pin);
+      if (parsed && (parsed.token || parsed.pin) && (Date.now() - (parsed.verifiedAt || 0)) < 600000) {
+        return String(parsed.token || parsed.pin);
       }
     }
   } catch (_) {}
@@ -642,6 +644,108 @@ function writeCachedPinUser(pin, user) {
   } catch (_) {}
 }
 
+// =========================================================================
+// PHASE 3a — SESSION TOKEN (14_phase3_sessions.sql)
+// -------------------------------------------------------------------------
+// The PIN is exchanged once for a 12-hour token. From then on the token
+// travels in the slot the PIN used to occupy (`activeUser.pin`), so no RPC
+// call signature changed and an older build keeps working with a real PIN.
+// The token is a bearer credential: the server stores only its SHA-256, it
+// expires, and it dies on sign-out or when the user is deactivated.
+// While 14_*.sql has not been applied, this falls back to verify_staff_pin
+// and the caller keeps the raw PIN, which is exactly the old behaviour.
+// =========================================================================
+function describeAuthDevice() {
+  try { return String(navigator.userAgent || "").slice(0, 80); } catch (_) { return ""; }
+}
+
+async function sbLoginSession(pin, device) {
+  const clean = String(pin || "").trim();
+  if (!clean) return { ok: false, error: "Please enter your PIN." };
+
+  let r;
+  try {
+    r = await sbTryRpc("app_login", { p_pin: clean, p_device: device || describeAuthDevice() });
+  } catch (err) {
+    return { ok: false, network: true, error: err?.message || "Network error" };
+  }
+
+  if (!r.supported) {
+    // Pre-3a database: keep the exact legacy behaviour.
+    try {
+      const { data } = await sbFetch("rpc/verify_staff_pin", { method: "POST", body: { p_pin: clean } });
+      if (Array.isArray(data) && data.length > 0) {
+        const u = data[0];
+        return {
+          ok: true,
+          secret: clean,
+          user: {
+            id: u.id,
+            name: String(u.name || "").trim().toUpperCase(),
+            role: String(u.role || "STAFF").trim().toUpperCase(),
+            branch: String(u.branch || "ALL").trim().toUpperCase(),
+            allowed_modules: parseAllowedModules(u.allowed_modules),
+            needs_pin_upgrade: Boolean(u.needs_pin_upgrade),
+            pin: clean,
+            source: "RPC"
+          }
+        };
+      }
+      return { ok: false, error: "Invalid or inactive PIN. Please check with Admin." };
+    } catch (err) {
+      return { ok: false, network: true, error: err?.message || "Network error" };
+    }
+  }
+
+  const data = r.data || {};
+  if (!data.ok) {
+    return {
+      ok: false,
+      expired: Boolean(data.expired),
+      locked: Boolean(data.locked),
+      error: data.error || "Invalid or inactive PIN."
+    };
+  }
+
+  const u = data.user || {};
+  const secret = String(data.token || clean);
+  return {
+    ok: true,
+    secret,
+    expiresAt: data.expires_at || null,
+    user: {
+      id: u.id,
+      name: String(u.name || "").trim().toUpperCase(),
+      role: String(u.role || "STAFF").trim().toUpperCase(),
+      branch: String(u.branch || "ALL").trim().toUpperCase(),
+      allowed_modules: parseAllowedModules(u.allowed_modules),
+      needs_pin_upgrade: Boolean(u.needs_pin_upgrade),
+      // Legacy slot on purpose: every existing caller passes .pin to the RPCs.
+      pin: secret,
+      token: data.token || null,
+      expires_at: data.expires_at || null,
+      source: "RPC"
+    }
+  };
+}
+
+// Best-effort revocation on sign-out. keepalive so the request survives the
+// redirect that immediately follows.
+function sbRevokeSession(secret) {
+  const clean = String(secret || "").trim();
+  if (!/^[0-9a-f]{64}$/i.test(clean)) return;
+  const headers = { "apikey": SUPABASE_KEY, "Content-Type": "application/json" };
+  if (SUPABASE_KEY.startsWith("eyJ")) headers["Authorization"] = "Bearer " + SUPABASE_KEY;
+  try {
+    fetch(`${SUPABASE_URL}/rest/v1/rpc/app_logout`, {
+      method: "POST",
+      keepalive: true,
+      headers,
+      body: JSON.stringify({ p_secret: clean })
+    }).catch(() => {});
+  } catch (_) {}
+}
+
 async function verifyPin(pin) {
   const clean = String(pin || "").trim();
   if (!clean) return { ok: false, error: "Please enter your PIN." };
@@ -650,33 +754,23 @@ async function verifyPin(pin) {
     return { ok: false, error: `Too many failed attempts. Try again in ${pinLockoutMinutesLeft()} minute(s).` };
   }
 
-  try {
-    const { data } = await sbFetch("rpc/verify_staff_pin", { method: "POST", body: { p_pin: clean } });
-    if (Array.isArray(data) && data.length > 0) {
-      const u = data[0];
-      const userObj = {
-        id: u.id,
-        name: String(u.name || "").trim().toUpperCase(),
-        role: String(u.role || "STAFF").trim().toUpperCase(),
-        branch: String(u.branch || "ALL").trim().toUpperCase(),
-        allowed_modules: parseAllowedModules(u.allowed_modules),
-        needs_pin_upgrade: Boolean(u.needs_pin_upgrade),
-        pin: clean,
-        source: "RPC"
-      };
-      writeCachedPinUser(clean, userObj);
-      clearPinFailures();
-      return { ok: true, source: "RPC", user: userObj };
-    }
-    recordPinFailure();
-    return { ok: false, error: "Invalid or inactive PIN. Please check with Admin." };
-  } catch (rpcErr) {
-    if (/too many failed|locked for/i.test(String(rpcErr?.message || ""))) {
-      return { ok: false, error: rpcErr.message };
-    }
-    recordPinFailure();
-    return { ok: false, error: "Sign-in failed: " + (rpcErr.message || "Network error") };
+  const res = await sbLoginSession(clean);
+
+  if (res.ok) {
+    writeCachedPinUser(res.secret, res.user);
+    clearPinFailures();
+    return { ok: true, source: "RPC", user: res.user };
   }
+
+  if (res.locked || res.expired) return { ok: false, error: res.error };
+
+  if (res.network) {
+    recordPinFailure();
+    return { ok: false, error: "Sign-in failed: " + (res.error || "Network error") };
+  }
+
+  recordPinFailure();
+  return { ok: false, error: res.error || "Invalid or inactive PIN. Please check with Admin." };
 }
 
 // =========================================================================
@@ -733,6 +827,8 @@ function stampAccessTimeOut(accessSessionId, _accessTimeInMs, useKeepalive = tru
 }
 
 function handleSignOutToHome() {
+  // Phase 3a: revoke the server-side session before dropping local state.
+  try { sbRevokeSession(getActivePin()); } catch (_) {}
   try {
     localStorage.removeItem(SESSION_STORAGE_KEY);
     sessionStorage.removeItem(SESSION_STORAGE_KEY);

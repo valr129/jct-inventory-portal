@@ -244,8 +244,17 @@ window.JCTPinReset = (() => {
       );
 
       if (action === "APPROVE" && data?.updated_self) {
-        activeUser.pin = newPin;
-        writeCachedPinUser(newPin, activeUser);
+        // Phase 3a: swap the stored credential for a fresh session token.
+        const relog = await sbLoginSession(newPin).catch(() => null);
+        if (relog && relog.ok) {
+          activeUser.pin = relog.secret;
+          activeUser.token = relog.user.token;
+          activeUser.expires_at = relog.user.expires_at;
+          writeCachedPinUser(relog.secret, activeUser);
+        } else {
+          activeUser.pin = newPin;
+          writeCachedPinUser(newPin, activeUser);
+        }
         try {
           const updatedSess = JSON.stringify({ ...activeUser, verifiedAt: Date.now() });
           if (localStorage.getItem(SESSION_STORAGE_KEY)) localStorage.setItem(SESSION_STORAGE_KEY, updatedSess);

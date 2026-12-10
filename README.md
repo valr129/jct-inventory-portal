@@ -109,6 +109,8 @@ URL like `/rest/v1/rpc/verify_staff_pin` is PostgREST, not part of the name):
 | RPC | Purpose |
 |-----|---------|
 | `verify_staff_pin(p_pin text)` | PIN login (bcrypt + server-side lockout) |
+| `app_login(p_pin, p_device)` | Exchanges a PIN for a 12-hour session token (Phase 3a) |
+| `app_logout(p_secret)` | Revokes the current session on sign-out |
 | `admin_list_users_v2(p_admin_pin text)` | System Control → Users list (never returns PINs) |
 | `admin_save_user_v2(p_admin_pin, p_id int, …)` | System Control → add / edit user |
 | `admin_delete_user_v2(p_admin_pin text, p_id int)` | System Control → delete user |
@@ -143,10 +145,11 @@ applied, so a deploy can never outrun its database migration.
 3. Paste the whole of [`supabase/11_phase1_security_hardening.sql`](supabase/11_phase1_security_hardening.sql) and **Run**
 4. Paste the whole of [`supabase/12_admin_lockout.sql`](supabase/12_admin_lockout.sql) and **Run**
 5. Paste the whole of [`supabase/13_phase2_write_guard.sql`](supabase/13_phase2_write_guard.sql) and **Run**
-6. Optional, if you use the PIN reset UI: [`supabase/10_pin_reset_requests.sql`](supabase/10_pin_reset_requests.sql)
+6. Paste the whole of [`supabase/14_phase3_sessions.sql`](supabase/14_phase3_sessions.sql) and **Run**
+7. Optional, if you use the PIN reset UI: [`supabase/10_pin_reset_requests.sql`](supabase/10_pin_reset_requests.sql)
 
-Existing installation? Run **12** then **13** (in that order) after deploying the
-current portal build. Both are safe to re-run.
+Existing installation? Run **12**, **13**, then **14** (in that order) after
+deploying the current portal build. All three are safe to re-run.
 
 `01_…sql` only creates the enum/table and seeds the three starter accounts when
 `pos_users` is empty. `11_…sql` is the single source of truth for all RPCs: it
@@ -154,7 +157,8 @@ hashes every PIN with bcrypt, scrubs the plaintext column, adds the server-side
 lockout table, makes `site_access_logs` append-only, and locks the reference
 tables to read-only. `12_…sql` adds the escalating admin lockout and the `_v2`
 admin RPCs. `13_…sql` moves every operational write behind a PIN-checked RPC and
-closes anon reads on the access log.
+closes anon reads on the access log. `14_…sql` replaces the stored PIN with a
+12-hour session token (`app_login`), so the browser never keeps a PIN.
 
 ### One permanent ledger table (run once)
 
@@ -193,7 +197,7 @@ window.JCT_CONFIG = { YEAR: 2027 };
   the reference/config tables and `pos_users` are read-only for `anon`, the
   operational tables are read-only for `anon` (writes need a PIN-checked RPC),
   and `site_access_logs` is write-only for `anon` (reads need an Admin/Boss PIN).
-  Dashboard reads of the operational tables are still open — that is Phase 3.
+  Dashboard reads of the operational tables are still open — that is Phase 3b.
 
 
 ## 🔑 Default Credentials (fresh install only)
@@ -225,11 +229,16 @@ System Control as soon as the site is live.
   `ping_access_session`, and reads go through `list_access_logs` (Admin/Boss PIN).
 - Reference/config tables are read-only for `anon`; saves go through
   `admin_upsert_config_row_v2` / `admin_delete_config_row_v2`.
+- **Sessions (Phase 3a):** the PIN is exchanged once for a 64-character token via
+  `app_login`; only its SHA-256 is stored, in `pin_sessions`. Tokens last 12 hours,
+  die on sign-out (`app_logout`) or when the user is deactivated, and every guard
+  accepts a token where it used to accept a PIN. The browser no longer stores a
+  PIN after the first sign-in.
 - CSP is `'self'` except Google Fonts + Supabase + Apps Script;
   `'unsafe-eval'` is still required by the vendored Tailwind runtime.
-- Known Phase 3 items: operational dashboards are still anon-readable; PINs live
-  in browser storage while signed in; `register_pos_frontliner` has no PIN yet.
-  Cloudflare Access or Supabase Auth is the next step.
+- Known Phase 3b items: operational dashboards are still anon-readable;
+  `register_pos_frontliner` has no PIN yet. Cloudflare Access or Supabase Auth is
+  the next step after the read lockdown.
 - All pages emit `noindex, nofollow`; the portal is for internal use only.
 
 ## 📱 Supported Browsers

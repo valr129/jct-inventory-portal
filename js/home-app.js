@@ -222,7 +222,11 @@ async function applySignedInUser(user, remember, isFallback = false, silentResto
     role: user.role,
     branch: user.branch,
     allowed_modules: user.allowed_modules,
+    // Phase 3a: this is the session token, not the PIN. Kept in .pin so every
+    // existing caller that reads activeUser.pin keeps working.
     pin: user.pin,
+    token: user.token || null,
+    expires_at: user.expires_at || null,
     verifiedAt: Date.now()
   });
   try {
@@ -404,6 +408,8 @@ function handleSignOut() {
   if (state.monitorPollTimer) { clearInterval(state.monitorPollTimer); state.monitorPollTimer = null; }
   state.accessSessionId = "";
   state.activeUser = null;
+  // Phase 3a: revoke the server-side session before dropping local state.
+  try { sbRevokeSession(getActivePin()); } catch (_) {}
   try {
     localStorage.removeItem(SESSION_STORAGE_KEY);
     sessionStorage.removeItem(SESSION_STORAGE_KEY);

@@ -881,8 +881,17 @@ async function saveSingleDirtyRow(pkStr) {
         mods
       );
       if (Number(pkStr) === Number(state.activeUser?.id) && newPin) {
-        state.activeUser.pin = newPin;
-        writeCachedPinUser(newPin, state.activeUser);
+        // Phase 3a: swap the stored credential for a fresh session token.
+        const relog = await sbLoginSession(newPin).catch(() => null);
+        if (relog && relog.ok) {
+          state.activeUser.pin = relog.secret;
+          state.activeUser.token = relog.user.token;
+          state.activeUser.expires_at = relog.user.expires_at;
+          writeCachedPinUser(relog.secret, state.activeUser);
+        } else {
+          state.activeUser.pin = newPin;
+          writeCachedPinUser(newPin, state.activeUser);
+        }
         try {
           const updatedSess = JSON.stringify({ ...state.activeUser, verifiedAt: Date.now() });
           if (localStorage.getItem(SESSION_STORAGE_KEY)) localStorage.setItem(SESSION_STORAGE_KEY, updatedSess);
@@ -1691,6 +1700,8 @@ async function handleInlineAdminLogin() {
 }
 
 function handleSignOut() {
+  // Phase 3a: revoke the server-side session before dropping local state.
+  try { sbRevokeSession(getActivePin()); } catch (_) {}
   try {
     localStorage.removeItem(SESSION_STORAGE_KEY);
     sessionStorage.removeItem(SESSION_STORAGE_KEY);
