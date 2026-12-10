@@ -1,27 +1,31 @@
 -- =============================================================================
--- FIX — admin_save_user could not save anything (enum/text type error)
+-- FIX — admin_save_user could not save anything (enum/text type errors)
 -- =============================================================================
 -- RUN ORDER: any time after 11. Safe to re-run.
 --
--- SYMPTOM
---   System Control -> save a user (add, edit, or change a PIN) fails with:
---     Save failed: column "role" is of type pos_role_enum but expression is of
---     type text
+-- SYMPTOMS (one per column, Postgres reports the first offender)
+--     Save failed: column "role" is of type pos_role_enum but expression is
+--     of type text
+--     Save failed: column "branch" is of type pos_branch_enum but expression
+--     is of type text
 --
 -- CAUSE
---   11_phase1_security_hardening.sql assigns the local `v_clean_role text`
---   straight into public.pos_users.role, which is a pos_role_enum. Postgres
---   does not cast text to an enum implicitly, so every INSERT and UPDATE in
---   that function raises 42804 at runtime. The role validation above it passes,
---   which is why the error only appears once the row is written.
+--   11_phase1_security_hardening.sql assigns local `text` variables straight
+--   into public.pos_users.role and .branch. On this database both columns are
+--   legacy enum types (pos_role_enum, pos_branch_enum), and Postgres never
+--   casts text to an enum implicitly, so every INSERT/UPDATE raises 42804 at
+--   runtime. The validations above them pass, which is why the error only
+--   appears once the row is written.
 --
---   01_seed_users_and_rpcs.sql does this correctly (`v.role::public.pos_role_enum`),
---   so a fresh database seeds fine and the bug only shows when saving from the
---   portal.
+--   01_seed_users_and_rpcs.sql casts `role` but creates `branch` as text, so a
+--   brand-new database has a text branch column. The fix therefore must not
+--   hard-code either type.
 --
 -- FIX
---   Validate the text, then cast once into a typed variable and use that for
---   every write. Signature and role allow-list are unchanged, so
+--   Build the row with jsonb_populate_record(null::public.pos_users, ...).
+--   That runs each value through the column's own input function, so 'BOSS'
+--   becomes a pos_role_enum here and stays text on a fresh install. One body
+--   works on both schemas. Signature and role allow-list are unchanged, so
 --   admin_save_user_v2 and the existing client calls keep working.
 -- =============================================================================
 
@@ -48,7 +52,7 @@ declare
   v_mods jsonb := coalesce(p_allowed_modules, '["ALL"]'::jsonb);
   v_target_id int := coalesce(p_id, 0);
   v_new_hash text;
-  v_role public.pos_role_enum;
+  v_row public.pos_users;
 begin
   if not exists (select 1 from public.verify_admin_pin_internal(p_admin_pin)) then
     raise exception 'Unauthorized: Active ADMIN PIN required.';
@@ -62,8 +66,18 @@ begin
     raise exception 'Invalid role "%".', v_clean_role;
   end if;
 
-  -- The one line that was missing: text -> pos_role_enum.
-  v_role := v_clean_role::public.pos_role_enum;
+  -- The cast that was missing: run role + branch through the column types.
+  begin
+    v_row := jsonb_populate_record(null::public.pos_users, jsonb_build_object(
+      'name', v_clean_name,
+      'role', v_clean_role,
+      'branch', v_clean_branch,
+      'is_active', coalesce(p_is_active, true),
+      'allowed_modules', v_mods
+    ));
+  exception when invalid_text_representation then
+    raise exception 'Branch "%" is not a branch this portal knows about. Pick one from the Assigned Branch list.', v_clean_branch;
+  end;
 
   -- Creating a new user requires a 6 to 8 digit PIN
   if v_target_id = 0 then
@@ -80,9 +94,11 @@ begin
     end if;
 
     v_new_hash := extensions.crypt(v_clean_pin, extensions.gen_salt('bf', 10));
+    v_row.pin_hash := v_new_hash;
+    v_row.pin := 'PENDING_HASH';
 
     insert into public.pos_users (name, pin, pin_hash, role, branch, is_active, allowed_modules)
-    values (v_clean_name, 'PENDING_HASH', v_new_hash, v_role, v_clean_branch, coalesce(p_is_active, true), v_mods)
+    values (v_row.name, v_row.pin, v_row.pin_hash, v_row.role, v_row.branch, v_row.is_active, v_row.allowed_modules)
     returning id into v_target_id;
 
     update public.pos_users
@@ -111,22 +127,22 @@ begin
 
     update public.pos_users
     set
-      name = v_clean_name,
+      name = v_row.name,
       pin = 'HASHED_' || v_target_id::text,
       pin_hash = v_new_hash,
-      role = v_role,
-      branch = v_clean_branch,
-      is_active = coalesce(p_is_active, true),
-      allowed_modules = v_mods
+      role = v_row.role,
+      branch = v_row.branch,
+      is_active = v_row.is_active,
+      allowed_modules = v_row.allowed_modules
     where id = v_target_id;
   else
     update public.pos_users
     set
-      name = v_clean_name,
-      role = v_role,
-      branch = v_clean_branch,
-      is_active = coalesce(p_is_active, true),
-      allowed_modules = v_mods
+      name = v_row.name,
+      role = v_row.role,
+      branch = v_row.branch,
+      is_active = v_row.is_active,
+      allowed_modules = v_row.allowed_modules
     where id = v_target_id;
   end if;
 
@@ -135,12 +151,12 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- Verify: every write in this function now goes through a pos_role_enum value.
+-- Verify: the body no longer assigns raw text to role/branch.
 -- ---------------------------------------------------------------------------
 select
   p.proname,
   pg_get_function_identity_arguments(p.oid) as args,
-  (pg_get_functiondef(p.oid) like '%v_role := v_clean_role::public.pos_role_enum%') as casts_role
+  (pg_get_functiondef(p.oid) like '%jsonb_populate_record(null::public.pos_users%') as builds_typed_row
 from pg_proc p
 join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public' and p.proname = 'admin_save_user';
