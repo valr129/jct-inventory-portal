@@ -94,12 +94,15 @@ const state = {
 // =========================================================================
 // OWNER-ONLY VISIBILITY FOR GROUP 1 & GROUP 3
 // =========================================================================
-function isPrimaryOwner() {
-  const u = state.activeUser;
+function isOwnerUserRow(u) {
   if (!u) return false;
   const name = String(u.name || "").toUpperCase();
   const mods = parseAllowedModules(u.allowed_modules);
   return Number(u.id) === 1 || /\bOWNER\b/.test(name) || mods.includes("sys_owner_tables");
+}
+
+function isPrimaryOwner() {
+  return isOwnerUserRow(state.activeUser);
 }
 
 function canAccessSystemControl() {
@@ -641,6 +644,12 @@ async function loadActiveTable(showToastMsg = false) {
       rows = await sbFetchAllPages(`${state.activeTableKey}?select=*&order=${cfg.orderBy}`, 20);
     }
 
+    if (state.activeTableKey === "pos_users" && !isPrimaryOwner()) {
+      // admin_list_users already hides Owner rows server-side; this is the
+      // client backstop so an older RPC build cannot leak the row either.
+      rows = rows.filter(r => !isOwnerUserRow(r));
+    }
+
     state.rows = rows;
     state.dirtyMap = Object.create(null);
     state.selectedPks.clear();
@@ -867,6 +876,12 @@ async function saveSingleDirtyRow(pkStr) {
   try {
     if (state.activeTableKey === "pos_users") {
       const localRow = state.rows.find(r => String(r[cfg.pk]) === pkStr) || {};
+      if (isOwnerUserRow(localRow) && !isPrimaryOwner()) {
+        toast("Owner access required for that account.");
+        delete state.dirtyMap[pkStr];
+        renderEditableGrid();
+        return;
+      }
       const merged = { ...localRow, ...patch };
       const mods = parseAllowedModules(merged.allowed_modules);
       const newPin = String(merged.pin || "").trim();
@@ -948,6 +963,13 @@ async function saveAllDirtyRows() {
 async function deleteSingleRow(pkStr) {
   const cfg = getVisibleTableSchemas()[state.activeTableKey];
   if (!cfg) return;
+  if (state.activeTableKey === "pos_users") {
+    const targetRow = state.rows.find(r => String(r[cfg.pk]) === pkStr);
+    if (isOwnerUserRow(targetRow) && !isPrimaryOwner()) {
+      toast("Owner access required to delete that account.");
+      return;
+    }
+  }
   try {
     if (state.activeTableKey === "pos_users") {
       await sbAdminDeleteUser(state.activeUser?.pin || "", Number(pkStr));
@@ -1143,6 +1165,13 @@ async function submitRowModal() {
 
   try {
     if (state.activeTableKey === "pos_users") {
+      const editTarget = state.modalMode === "EDIT"
+        ? state.rows.find(r => String(r[cfg.pk]) === String(state.modalPk))
+        : null;
+      if (isOwnerUserRow(editTarget) && !isPrimaryOwner()) {
+        toast("Owner access required for that account.");
+        return;
+      }
       await sbAdminSaveUser(
         state.activeUser?.pin || "",
         state.modalMode === "EDIT" ? Number(state.modalPk) : 0,

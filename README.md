@@ -147,9 +147,10 @@ applied, so a deploy can never outrun its database migration.
 5. Paste the whole of [`supabase/13_phase2_write_guard.sql`](supabase/13_phase2_write_guard.sql) and **Run**
 6. Paste the whole of [`supabase/14_phase3_sessions.sql`](supabase/14_phase3_sessions.sql) and **Run**
 7. Paste the whole of [`supabase/15_fix_admin_save_user.sql`](supabase/15_fix_admin_save_user.sql) and **Run**
-8. Optional, if you use the PIN reset UI: [`supabase/10_pin_reset_requests.sql`](supabase/10_pin_reset_requests.sql)
+8. Paste the whole of [`supabase/16_owner_protection.sql`](supabase/16_owner_protection.sql) and **Run**
+9. Optional, if you use the PIN reset UI: [`supabase/10_pin_reset_requests.sql`](supabase/10_pin_reset_requests.sql)
 
-Existing installation? Run **12**, **13**, **14**, then **15** (in that order) after
+Existing installation? Run **12**, **13**, **14**, **15**, then **16** (in that order) after
 deploying the current portal build. All of them are safe to re-run.
 
 `01_…sql` only creates the enum/table and seeds the three starter accounts when
