@@ -1,6 +1,11 @@
 -- =============================================================================
 -- FIX — admin_save_user could not save anything (enum/text type errors)
 -- =============================================================================
+-- SUPERSEDED BY 16_owner_protection.sql
+--   16 contains this entire fix plus the Owner-account guards. Run 15 BEFORE
+--   16, never after it: re-running 15 replaces admin_save_user with a version
+--   that has no Owner guard and would undo part of 16.
+--
 -- RUN ORDER: any time after 11. Safe to re-run.
 --
 -- SYMPTOMS (one per column, Postgres reports the first offender)
