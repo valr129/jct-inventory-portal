@@ -79,6 +79,7 @@ const state = {
   skuStockList: [],
   inStockImeis: [],
   isRefreshing: false,
+  refreshQueued: false,
   pendingReturnTo: "",
   pinResetFormVisible: false
 };
@@ -271,6 +272,10 @@ async function applySignedInUser(user, remember, isFallback = false, silentResto
   if (isAdminOnly(state.activeUser) && window.JCTPinReset) {
     window.JCTPinReset.loadPendingForAdmin(state.activeUser).then(() => renderNotificationCenter());
   }
+
+  // Phase 3b: the operational tables cannot be read before a session exists,
+  // so the first authenticated render must reload them.
+  if (!silentRestore) refreshEverything(false);
 
   if (!silentRestore) toast(`Welcome, ${user.name}!`);
 }
@@ -842,7 +847,7 @@ function rebuildStockIndex() {
 }
 
 async function refreshEverything(forceRefresh = false) {
-  if (state.isRefreshing) return;
+  if (state.isRefreshing) { state.refreshQueued = true; return; }
   state.isRefreshing = true;
   $("refreshSpinIcon")?.classList.add("spin");
   if ($("liveSyncLabel")) $("liveSyncLabel").textContent = "Syncing...";
@@ -874,6 +879,10 @@ async function refreshEverything(forceRefresh = false) {
   } finally {
     state.isRefreshing = false;
     $("refreshSpinIcon")?.classList.remove("spin");
+    if (state.refreshQueued) {
+      state.refreshQueued = false;
+      refreshEverything(false);
+    }
   }
 }
 

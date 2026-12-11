@@ -111,6 +111,7 @@ URL like `/rest/v1/rpc/verify_staff_pin` is PostgREST, not part of the name):
 | `verify_staff_pin(p_pin text)` | PIN login (bcrypt + server-side lockout) |
 | `app_login(p_pin, p_device)` | Exchanges a PIN for a 12-hour session token (Phase 3a) |
 | `app_logout(p_secret)` | Revokes the current session on sign-out |
+| `app_read(p_secret, p_table, p_columns, p_filters, p_order, p_limit, p_offset)` | Guarded dashboard reads for the seven operational tables (Phase 3b) |
 | `admin_list_users_v2(p_admin_pin text)` | System Control → Users list (never returns PINs) |
 | `admin_save_user_v2(p_admin_pin, p_id int, …)` | System Control → add / edit user |
 | `admin_delete_user_v2(p_admin_pin text, p_id int)` | System Control → delete user |
@@ -146,12 +147,15 @@ applied, so a deploy can never outrun its database migration.
 4. Paste the whole of [`supabase/12_admin_lockout.sql`](supabase/12_admin_lockout.sql) and **Run**
 5. Paste the whole of [`supabase/13_phase2_write_guard.sql`](supabase/13_phase2_write_guard.sql) and **Run**
 6. Paste the whole of [`supabase/14_phase3_sessions.sql`](supabase/14_phase3_sessions.sql) and **Run**
-7. Paste the whole of [`supabase/15_fix_admin_save_user.sql`](supabase/15_fix_admin_save_user.sql) and **Run**
-8. Paste the whole of [`supabase/16_owner_protection.sql`](supabase/16_owner_protection.sql) and **Run**
+7. Paste the whole of [`supabase/16_owner_protection.sql`](supabase/16_owner_protection.sql) and **Run**
+8. Paste the whole of [`supabase/17_phase3b_read_guard.sql`](supabase/17_phase3b_read_guard.sql) and **Run**
 9. Optional, if you use the PIN reset UI: [`supabase/10_pin_reset_requests.sql`](supabase/10_pin_reset_requests.sql)
 
-Existing installation? Run **12**, **13**, **14**, **15**, then **16** (in that order) after
-deploying the current portal build. All of them are safe to re-run.
+`15_fix_admin_save_user.sql` is kept only for older installs; **16 already
+contains its enum fix**, so do not run 15 after 16.
+
+Existing installation? Run **12**, **13**, **14**, **16**, then **17** (in that
+order) after deploying the current portal build. All of them are safe to re-run.
 
 `01_…sql` only creates the enum/table and seeds the three starter accounts when
 `pos_users` is empty. `11_…sql` is the single source of truth for all RPCs: it
@@ -161,6 +165,9 @@ tables to read-only. `12_…sql` adds the escalating admin lockout and the `_v2`
 admin RPCs. `13_…sql` moves every operational write behind a PIN-checked RPC and
 closes anon reads on the access log. `14_…sql` replaces the stored PIN with a
 12-hour session token (`app_login`), so the browser never keeps a PIN.
+`16_…sql` hides and protects the OWNER account. `17_…sql` closes anon reads on
+the seven operational tables and `pos_users`; dashboards now read through
+`app_read`, which requires a live PIN or session token.
 
 ### One permanent ledger table (run once)
 
@@ -196,10 +203,12 @@ window.JCT_CONFIG = { YEAR: 2027 };
 - Empty tables are fine — KPIs simply show `0` until transactions exist.
 - The portal needs these RPCs: there are no built-in fallback PINs anymore.
 - The `anon` key is safe to ship only as far as RLS/grants allow. After Phase 2
-  the reference/config tables and `pos_users` are read-only for `anon`, the
-  operational tables are read-only for `anon` (writes need a PIN-checked RPC),
-  and `site_access_logs` is write-only for `anon` (reads need an Admin/Boss PIN).
-  Dashboard reads of the operational tables are still open — that is Phase 3b.
+  the reference/config tables are read-only for `anon`, the operational tables
+  accept no direct writes (writes need a PIN-checked RPC), and
+  `site_access_logs` is write-only for `anon` (reads need an Admin/Boss PIN).
+  After Phase 3b the operational tables and `pos_users` accept no direct
+  reads either; dashboards read through `app_read` with a live PIN or session
+  token.
 
 
 ## 🔑 Default Credentials (fresh install only)
@@ -236,9 +245,13 @@ System Control as soon as the site is live.
   die on sign-out (`app_logout`) or when the user is deactivated, and every guard
   accepts a token where it used to accept a PIN. The browser no longer stores a
   PIN after the first sign-in.
+- **Reads (Phase 3b):** `app_read` checks the same PIN/token guard and only
+  exposes the seven operational tables. Column, filter and order names are
+  validated against `pg_attribute`, values are quoted, and anon direct
+  `SELECT` is revoked. `pos_users` is admin-RPC-only.
 - CSP is `'self'` except Google Fonts + Supabase + Apps Script;
   `'unsafe-eval'` is still required by the vendored Tailwind runtime.
-- Known Phase 3b items: operational dashboards are still anon-readable;
+- Remaining hardening: config/reference tables are still anon-readable;
   `register_pos_frontliner` has no PIN yet. Cloudflare Access or Supabase Auth is
   the next step after the read lockdown.
 - All pages emit `noindex, nofollow`; the portal is for internal use only.

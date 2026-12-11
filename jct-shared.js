@@ -370,7 +370,69 @@ async function sbFetch(path, options = {}) {
   return { data: parsed, headers: res.headers };
 }
 
-async function sbFetchAllPages(queryPath, maxPages = 50) {
+// =========================================================================
+// PHASE 3b READ GUARD — app_read (17_phase3b_read_guard.sql)
+// -------------------------------------------------------------------------
+// The seven operational tables no longer accept direct anon SELECT. Their
+// reads go through app_read with the active PIN or session token. While the
+// matching SQL build has not been applied, the helper falls back to the
+// legacy PostgREST path so a portal deploy can never outrun its migration.
+// =========================================================================
+const READ_GUARDED_TABLES = ["dsr", "stock_transfers", "physical_counts", "defective_units", "purchase_orders", "deliveries_received", "eod_reports"];
+
+function getReadGuardTables() {
+  const set = new Set(READ_GUARDED_TABLES);
+  try {
+    if (window.JCT_DSR_TABLE) set.add(String(window.JCT_DSR_TABLE).toLowerCase());
+  } catch (_) {}
+  return set;
+}
+
+function parseReadGuardPath(queryPath) {
+  const raw = String(queryPath || "");
+  const qIndex = raw.indexOf("?");
+  const rawTable = (qIndex >= 0 ? raw.slice(0, qIndex) : raw).replace(/^\/+|\/+$/g, "").toLowerCase();
+  if (!getReadGuardTables().has(rawTable)) return null;
+
+  const params = new URLSearchParams(qIndex >= 0 ? raw.slice(qIndex + 1) : "");
+  let columns = null;
+  const select = params.get("select");
+  if (select && select.trim() && select.trim() !== "*") {
+    const parts = select.split(",").map(s => s.trim()).filter(Boolean);
+    if (parts.length && !parts.includes("*")) columns = parts;
+  }
+
+  const filters = Object.create(null);
+  const order = [];
+  let limit = null;
+  let offset = 0;
+
+  for (const [key, value] of params.entries()) {
+    if (key === "select") continue;
+    if (key === "order") {
+      value.split(",").forEach(part => {
+        const bits = part.trim().split(".");
+        const column = (bits[0] || "").trim();
+        if (!column) return;
+        const dir = /^desc$/i.test(bits[1] || "") ? "desc" : "asc";
+        order.push({ column, dir });
+      });
+      continue;
+    }
+    if (key === "limit") { limit = Number(value) || null; continue; }
+    if (key === "offset") { offset = Number(value) || 0; continue; }
+
+    const dot = value.indexOf(".");
+    const op = dot >= 0 ? value.slice(0, dot) : "eq";
+    const val = dot >= 0 ? value.slice(dot + 1) : value;
+    if (!filters[key]) filters[key] = Object.create(null);
+    filters[key][op] = val;
+  }
+
+  return { table: rawTable, columns, filters, order, limit, offset };
+}
+
+async function sbFetchAllPagesLegacy(queryPath, maxPages = 50) {
   const PAGE_SIZE = 1000;
   const all = [];
   let from = 0;
@@ -386,6 +448,63 @@ async function sbFetchAllPages(queryPath, maxPages = 50) {
     from += PAGE_SIZE;
   }
   return all;
+}
+
+async function sbReadGuardedPages(spec, maxPages = 50) {
+  const secret = getActivePin();
+  if (!secret) return null;
+
+  const PAGE_SIZE = 1000;
+  const pageSize = spec.limit ? Math.min(spec.limit, PAGE_SIZE) : PAGE_SIZE;
+  const rows = [];
+  let offset = Math.max(0, Number(spec.offset) || 0);
+
+  for (let p = 0; p < maxPages; p++) {
+    const r = await sbTryRpc("app_read", {
+      p_secret: secret,
+      p_table: spec.table,
+      p_columns: spec.columns,
+      p_filters: spec.filters,
+      p_order: spec.order.length ? spec.order : null,
+      p_limit: pageSize,
+      p_offset: offset
+    });
+
+    if (!r.supported) return null;
+
+    const data = r.data;
+    if (data && data.ok === false) {
+      const err = new Error(data.error || "Read rejected by the server.");
+      err.rpcRejected = true;
+      throw err;
+    }
+
+    const batch = Array.isArray(data) ? data : [];
+    rows.push(...batch);
+    if (batch.length < pageSize) break;
+    if (spec.limit && rows.length >= spec.limit) break;
+    offset += pageSize;
+  }
+
+  return spec.limit ? rows.slice(0, spec.limit) : rows;
+}
+
+async function sbFetchAllPages(queryPath, maxPages = 50) {
+  const spec = parseReadGuardPath(queryPath);
+  if (!spec) return sbFetchAllPagesLegacy(queryPath, maxPages);
+
+  const secret = getActivePin();
+  if (!secret) {
+    // Pre-3b databases still allow the legacy read. Once 17 is applied this
+    // fails closed (empty) and the page reloads after sign-in.
+    try { return await sbFetchAllPagesLegacy(queryPath, maxPages); } catch (_) { return []; }
+  }
+
+  const guarded = await sbReadGuardedPages(spec, maxPages);
+  if (guarded !== null) return guarded;
+
+  // 17_*.sql not installed yet: keep the exact legacy behaviour.
+  return sbFetchAllPagesLegacy(queryPath, maxPages);
 }
 
 // One permanent ledger table for all years. Reports split by the Year filter.
