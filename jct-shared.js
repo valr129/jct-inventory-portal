@@ -233,7 +233,16 @@ function parseAllowedModules(raw) {
   return arr.map(x => String(x || "").trim()).filter(Boolean);
 }
 
+function isOwnerAccount(activeUser) {
+  if (!activeUser) return false;
+  const mods = parseAllowedModules(activeUser.allowed_modules);
+  return Number(activeUser.id) === 1 ||
+    /\bOWNER\b/.test(String(activeUser.name || "").toUpperCase()) ||
+    mods.includes("sys_owner_tables");
+}
+
 function getLockedUserBranch(activeUser) {
+  if (isOwnerAccount(activeUser)) return "";
   const b = String(activeUser?.branch || "").trim().toUpperCase();
   return (!b || b === "ALL") ? "" : b;
 }
@@ -243,15 +252,15 @@ function getUserRole(activeUser) {
 }
 
 function isAdminOrBoss(activeUser) {
-  const r = getUserRole(activeUser);
-  return r === "ADMIN" || r === "BOSS";
+  return isAdminOnly(activeUser) || getUserRole(activeUser) === "BOSS";
 }
 
 function isAdminOnly(activeUser) {
-  return getUserRole(activeUser) === "ADMIN";
+  return getUserRole(activeUser) === "ADMIN" || isOwnerAccount(activeUser);
 }
 
 function hasMinRole(activeUser, minRole) {
+  if (isOwnerAccount(activeUser)) return true;
   return (ROLE_RANK[getUserRole(activeUser)] || 1) >= (ROLE_RANK[String(minRole || "STAFF").toUpperCase()] || 1);
 }
 
@@ -273,10 +282,22 @@ function hasModuleAccess(activeUser, slug, moduleTreePrefixes) {
 
 function hasPermission(activeUser, permKey) {
   if (!activeUser) return false;
+  if (isOwnerAccount(activeUser)) return true;
   if (String(activeUser.role || "").toUpperCase() === "ADMIN") return true;
   const mods = parseAllowedModules(activeUser.allowed_modules);
   if (mods.includes("ALL")) return true;
   return mods.includes(permKey);
+}
+
+// Mirrors the System Control page gate so the launcher and page agree.
+function canAccessSystemControlUser(activeUser) {
+  if (!activeUser) return false;
+  if (isAdminOnly(activeUser)) return true;
+  const mods = parseAllowedModules(activeUser.allowed_modules);
+  return mods.includes("ALL") ||
+    mods.includes("sys_master_setup") ||
+    mods.includes("sys_admin") ||
+    mods.includes("sys_owner_tables");
 }
 
 // =========================================================================

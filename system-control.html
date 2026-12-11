@@ -198,11 +198,11 @@
         <i data-lucide="shield-check" class="w-6 h-6 text-white"></i>
       </div>
       <div class="space-y-1">
-        <h2 class="text-base font-extrabold text-slate-900">System Control — Admin Verification</h2>
-        <p class="text-xs text-slate-500">Enter your <strong>ADMIN PIN</strong> below to unlock System Control.</p>
+        <h2 class="text-base font-extrabold text-slate-900">System Control — Access Verification</h2>
+        <p class="text-xs text-slate-500">Enter your <strong>PIN</strong> below to unlock System Control.</p>
       </div>
       <div class="space-y-2.5 text-left">
-        <input id="inlineAdminPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter ADMIN PIN" class="w-full bg-slate-50 border-2 border-slate-300 focus:border-indigo-500 rounded-xl px-4 py-2.5 text-center text-base font-mono font-extrabold tracking-[0.3em] text-slate-900 outline-none" />
+        <input id="inlineAdminPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter your PIN" class="w-full bg-slate-50 border-2 border-slate-300 focus:border-indigo-500 rounded-xl px-4 py-2.5 text-center text-base font-mono font-extrabold tracking-[0.3em] text-slate-900 outline-none" />
         <div id="inlinePinErr" class="hidden rounded-xl px-3 py-2 text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 text-center"></div>
         <button id="btnInlineAdminLogin" type="button" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
           Unlock System Control
@@ -222,7 +222,7 @@
       </div>
       <div class="space-y-1">
         <h2 class="text-base font-extrabold text-slate-900">System Control — Admin Only</h2>
-        <p id="roleGuardDesc" class="text-xs text-slate-600">System Control is restricted to authorized <strong>ADMIN</strong> accounts.</p>
+        <p id="roleGuardDesc" class="text-xs text-slate-600">System Control is restricted to <strong>ADMIN</strong> accounts and users granted System Control access in the tree.</p>
       </div>
       <a href="./index.html" class="inline-flex items-center justify-center gap-1.5 w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-xs transition">
         <i data-lucide="arrow-left" class="w-4 h-4"></i>

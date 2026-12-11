@@ -95,10 +95,7 @@ const state = {
 // OWNER-ONLY VISIBILITY FOR GROUP 1 & GROUP 3
 // =========================================================================
 function isOwnerUserRow(u) {
-  if (!u) return false;
-  const name = String(u.name || "").toUpperCase();
-  const mods = parseAllowedModules(u.allowed_modules);
-  return Number(u.id) === 1 || /\bOWNER\b/.test(name) || mods.includes("sys_owner_tables");
+  return isOwnerAccount(u);
 }
 
 function isPrimaryOwner() {
@@ -106,12 +103,7 @@ function isPrimaryOwner() {
 }
 
 function canAccessSystemControl() {
-  const u = state.activeUser;
-  if (!u) return false;
-  if (isPrimaryOwner()) return true;
-  if (String(u.role || "").toUpperCase() === "ADMIN") return true;
-  const mods = parseAllowedModules(u.allowed_modules);
-  return mods.includes("sys_master_setup") || mods.includes("sys_admin") || mods.includes("sys_owner_tables");
+  return canAccessSystemControlUser(state.activeUser);
 }
 
 function getVisibleTableSchemas() {
@@ -1633,7 +1625,7 @@ async function unlockSystemControlForUser(user) {
   state.activeUser = user;
 
   if (!canAccessSystemControl()) {
-    $("roleGuardDesc").innerHTML = `Signed in as <strong>${esc(user.name)} (${esc(user.role)})</strong>. System Control is restricted to authorized <strong>ADMIN</strong> accounts.`;
+    $("roleGuardDesc").innerHTML = `Signed in as <strong>${esc(user.name)} (${esc(user.role)})</strong>. System Control is restricted to <strong>ADMIN</strong> accounts and users granted System Control access in the tree.`;
     $("authGuardOverlay").classList.add("hidden");
     $("roleGuardOverlay").classList.remove("hidden");
     return false;
@@ -1643,7 +1635,9 @@ async function unlockSystemControlForUser(user) {
   $("ownerScopeBadge")?.classList.toggle("hidden", !ownerFlag);
   $("btnBackupRestore")?.classList.toggle("hidden", !ownerFlag);
   if (!ownerFlag) {
-    state.activeTableKey = "pos_users";
+    // Non-Owner ADMINs can read the users list (owner row filtered by the RPC).
+    // Other master-setup roles cannot, so land them on a readable table.
+    state.activeTableKey = String(user.role || "").toUpperCase() === "ADMIN" ? "pos_users" : "pos_branches";
   }
 
   $("userUidLabel").textContent = `${user.name} • ${user.role}`;

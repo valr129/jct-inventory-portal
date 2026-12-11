@@ -1222,11 +1222,14 @@ function renderHeroPulseKpis() {
 }
 
 function renderAppLaunchers() {
-  const apps = state.portalLinks.filter(l =>
-    String(l.category || "").toUpperCase() === "APP" &&
-    hasMinRole(state.activeUser, l.min_role) &&
-    hasModuleAccess(state.activeUser, l.slug, MODULE_TREE_PREFIXES)
-  );
+  const apps = state.portalLinks.filter(l => {
+    if (String(l.category || "").toUpperCase() !== "APP") return false;
+    if (!hasModuleAccess(state.activeUser, l.slug, MODULE_TREE_PREFIXES)) return false;
+    // The stored min_role for System Control is ADMIN, but the access tree
+    // can grant it to another role via sys_master_setup. Match the page gate.
+    if (l.slug === "app_sys_control") return canAccessSystemControlUser(state.activeUser);
+    return hasMinRole(state.activeUser, l.min_role);
+  });
   $("roleAccessNote").textContent = `Showing ${apps.length} module${apps.length === 1 ? "" : "s"} for role: ${getUserRole(state.activeUser)}`;
 
   const agingTotal = state.nearSixMonthCount + state.overSixMonthCount;
