@@ -230,12 +230,12 @@ revoke select on table
   public.purchase_orders,
   public.deliveries_received,
   public.eod_reports
-from anon, authenticated;
+from public, anon, authenticated;
 
 -- pos_users never needed a public read/write grant: the admin RPCs are the
 -- only supported path, and they never return pin hashes.
 revoke select, insert, update, delete on table public.pos_users
-  from anon, authenticated;
+  from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 3. Verify
