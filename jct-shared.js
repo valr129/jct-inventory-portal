@@ -235,10 +235,34 @@ function parseAllowedModules(raw) {
 
 function isOwnerAccount(activeUser) {
   if (!activeUser) return false;
-  const mods = parseAllowedModules(activeUser.allowed_modules);
+  // Owner identity is the account itself, never a permission checkbox.
+  // sys_owner_tables is a delegable System Control category; it must not turn
+  // an ADMIN/BOSS into the Owner (branch bypass, owner row, backup, etc.).
   return Number(activeUser.id) === 1 ||
-    /\bOWNER\b/.test(String(activeUser.name || "").toUpperCase()) ||
-    mods.includes("sys_owner_tables");
+    /\bOWNER\b/.test(String(activeUser.name || "").toUpperCase());
+}
+
+// System Control is split into two independent categories:
+//   master = Group 2 (Users, Branches & Dropdowns)
+//   owner  = Group 1 (Live Transaction Tables) + Group 3 (Portal Content)
+// The Owner sees both. Everyone else sees exactly what is checked on their
+// account. ALL covers the normal modules and Master Setup, but the owner-only
+// category stays an explicit grant.
+function hasSystemControlGroupAccess(activeUser, group) {
+  if (!activeUser) return false;
+  if (isOwnerAccount(activeUser)) return true;
+  const mods = parseAllowedModules(activeUser.allowed_modules);
+  const role = getUserRole(activeUser);
+  if (group === "master") {
+    return mods.includes("ALL") ||
+      mods.includes("sys_master_setup") ||
+      mods.includes("sys_admin") ||
+      role === "ADMIN";
+  }
+  if (group === "owner") {
+    return mods.includes("sys_owner_tables");
+  }
+  return false;
 }
 
 function getLockedUserBranch(activeUser) {

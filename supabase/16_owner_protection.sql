@@ -6,11 +6,14 @@
 --   * contains the enum fix from 15, so running 16 alone also repairs saves.
 -- Safe to re-run.
 --
+-- IMPORTANT: if 18_system_control_scope.sql has already been applied, re-run
+-- 18 after re-running this file. 16 replaces admin_list_users/admin_save_user
+-- with its owner-only versions, and 18 adds the branch-scoped rules on top.
+--
 -- WHAT IT DOES
 --   1. admin_list_users hides every Owner-flagged row from non-Owner Admins.
 --   2. admin_save_user refuses to edit an Owner row, or to create/promote a
---      new Owner (name containing OWNER, or the sys_owner_tables module),
---      unless the caller is the Owner.
+--      new Owner (name containing OWNER), unless the caller is the Owner.
 --   3. admin_delete_user refuses to delete an Owner row unless the caller is
 --      the Owner.
 --   4. admin_resolve_pin_reset_request refuses to reset the Owner PIN unless
@@ -19,9 +22,11 @@
 --   5. admin_list_pin_reset_requests hides requests already matched to the
 --      Owner from non-Owner Admins, matching the hidden row in the picker.
 --
--- OWNER RULE (identical to isPrimaryOwner() in js/system-control-app.js)
---   id = 1, OR name contains the word OWNER, OR allowed_modules contains
---   "sys_owner_tables". The ALL module does NOT count as Owner.
+-- OWNER RULE (identical to isOwnerAccount() in jct-shared.js)
+--   id = 1, OR name contains the word OWNER. The ALL module and the
+--   "sys_owner_tables" permission do NOT make an account the Owner; they are
+--   access grants, not identity. (18_system_control_scope.sql adds the
+--   branch-scoped user-admin rules on top of this file.)
 --
 -- The Owner can still manage their own row normally (change name, PIN,
 -- branch, access tree). Only other Admin accounts are blocked.
@@ -44,7 +49,6 @@ as $$
       and (
         u.id = 1
         or u.name::text ~* '(^|[^A-Za-z0-9_])OWNER([^A-Za-z0-9_]|$)'
-        or coalesce(u.allowed_modules, '[]'::jsonb) @> '["sys_owner_tables"]'::jsonb
       )
   );
 $$;

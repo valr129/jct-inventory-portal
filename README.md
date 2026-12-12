@@ -149,13 +149,16 @@ applied, so a deploy can never outrun its database migration.
 6. Paste the whole of [`supabase/14_phase3_sessions.sql`](supabase/14_phase3_sessions.sql) and **Run**
 7. Paste the whole of [`supabase/16_owner_protection.sql`](supabase/16_owner_protection.sql) and **Run**
 8. Paste the whole of [`supabase/17_phase3b_read_guard.sql`](supabase/17_phase3b_read_guard.sql) and **Run**
-9. Optional, if you use the PIN reset UI: [`supabase/10_pin_reset_requests.sql`](supabase/10_pin_reset_requests.sql)
+9. Paste the whole of [`supabase/18_system_control_scope.sql`](supabase/18_system_control_scope.sql) and **Run**
+10. Optional, if you use the PIN reset UI: [`supabase/10_pin_reset_requests.sql`](supabase/10_pin_reset_requests.sql)
 
 `15_fix_admin_save_user.sql` is kept only for older installs; **16 already
 contains its enum fix**, so do not run 15 after 16.
 
-Existing installation? Run **12**, **13**, **14**, **16**, then **17** (in that
-order) after deploying the current portal build. All of them are safe to re-run.
+Existing installation? Run **12**, **13**, **14**, **16**, **17**, then **18**
+(in that order) after deploying the current portal build. All of them are safe
+to re-run. If you re-run **16** after **18**, run **18** again so the
+branch-scoped user-admin rules stay in force.
 
 `01_…sql` only creates the enum/table and seeds the three starter accounts when
 `pos_users` is empty. `11_…sql` is the single source of truth for all RPCs: it
@@ -165,9 +168,13 @@ tables to read-only. `12_…sql` adds the escalating admin lockout and the `_v2`
 admin RPCs. `13_…sql` moves every operational write behind a PIN-checked RPC and
 closes anon reads on the access log. `14_…sql` replaces the stored PIN with a
 12-hour session token (`app_login`), so the browser never keeps a PIN.
-`16_…sql` hides and protects the OWNER account. `17_…sql` closes anon reads on
-the seven operational tables and `pos_users`; dashboards now read through
-`app_read`, which requires a live PIN or session token.
+`16_…sql` hides and protects the OWNER account and defines Owner identity as
+`id = 1` or a name containing `OWNER`. `17_…sql` closes anon reads on the seven
+operational tables and `pos_users`; dashboards now read through `app_read`,
+which requires a live PIN or session token. `18_…sql` adds branch-scoped user
+administration and keeps the access tree Owner-managed, so the
+`sys_owner_tables` permission stays a System Control grant instead of turning
+an ADMIN into the Owner.
 
 ### One permanent ledger table (run once)
 
@@ -249,6 +256,13 @@ System Control as soon as the site is live.
   exposes the seven operational tables. Column, filter and order names are
   validated against `pg_attribute`, values are quoted, and anon direct
   `SELECT` is revoked. `pos_users` is admin-RPC-only.
+- **System Control scope (18):** Owner identity is `id 1` or a name containing
+  `OWNER` — never a permission. The `sys_owner_tables` permission shows Groups
+  1 & 3 without granting Owner bypass, backup, or the Owner row. Group 2 needs
+  `sys_master_setup` (ADMIN roles keep their normal master setup). Branch-locked
+  admins only see and manage their own branch's rows; only the Owner can edit
+  the access tree, and new accounts created by other admins start with no
+  module access.
 - CSP is `'self'` except Google Fonts + Supabase + Apps Script;
   `'unsafe-eval'` is still required by the vendored Tailwind runtime.
 - Remaining hardening: config/reference tables are still anon-readable;

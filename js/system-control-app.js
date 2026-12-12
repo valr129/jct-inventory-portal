@@ -61,12 +61,16 @@ const ACCESS_TREE_MODULES = [
 ];
 
 const ALL_TREE_PERMISSION_KEYS = ACCESS_TREE_MODULES.flatMap(m => m.items.map(i => i.key));
+const OWNER_ONLY_TREE_KEYS = Object.freeze(["sys_owner_tables"]);
+const NORMAL_TREE_PERMISSION_KEYS = ALL_TREE_PERMISSION_KEYS.filter(k => !OWNER_ONLY_TREE_KEYS.includes(k));
 
 function formatAccessSummary(mods) {
   const arr = parseAllowedModules(mods);
-  if (arr.includes("ALL")) return "ALL (Full Access)";
+  const hasOwnerTables = arr.includes("sys_owner_tables");
+  if (arr.includes("ALL")) return hasOwnerTables ? "ALL + Owner Tables" : "ALL (Full Access)";
   const valid = arr.filter(k => ALL_TREE_PERMISSION_KEYS.includes(k));
-  if (valid.length >= ALL_TREE_PERMISSION_KEYS.length) return "ALL (Full Access)";
+  const hasAllNormal = NORMAL_TREE_PERMISSION_KEYS.every(k => valid.includes(k));
+  if (hasAllNormal) return hasOwnerTables ? "ALL + Owner Tables" : "ALL (Full Access)";
   return `${valid.length} permission${valid.length === 1 ? "" : "s"}`;
 }
 
@@ -108,14 +112,83 @@ function canAccessSystemControl() {
 
 function getVisibleTableSchemas() {
   const all = getTableSchemas();
-  if (isPrimaryOwner()) return all;
   const filtered = {};
   Object.entries(all).forEach(([k, cfg]) => {
-    if (cfg.group === "2. Users, Branches & Dropdowns") {
+    const group = String(cfg.group || "");
+    const category = group.startsWith("2.") ? "master" : "owner";
+    if (hasSystemControlGroupAccess(state.activeUser, category)) {
       filtered[k] = cfg;
     }
   });
   return filtered;
+}
+
+// =========================================================================
+// BRANCH SCOPE FOR SYSTEM CONTROL
+// -------------------------------------------------------------------------
+// A branch-locked user may only see/manage rows for their own branch. This
+// mirrors getLockedUserBranch() in the other dashboards, where the same lock
+// already applies to sales, inventory, PO and EOD screens.
+// =========================================================================
+const BRANCH_SCOPE_RULES = Object.freeze({
+  stock_transfers:    { columns: ["from_branch", "to_branch"] },
+  physical_counts:    { columns: ["branch"] },
+  defective_units:    { columns: ["branch"] },
+  purchase_orders:    { columns: ["branch"] },
+  deliveries_received:{ columns: ["branch"] },
+  eod_reports:        { columns: ["branch"] },
+  pos_users:          { columns: ["branch"] },
+  pos_frontliners:    { columns: ["primary_branch"] },
+  pos_announcements:  { columns: ["target_branch"], includeAll: true },
+  site_access_logs:   { columns: ["branch"] }
+});
+
+function getSystemControlLockedBranch() {
+  return getLockedUserBranch(state.activeUser);
+}
+
+function getBranchScopeRule(tableKey) {
+  if (tableKey === DSR_KEY) return { columns: ["branch"] };
+  return BRANCH_SCOPE_RULES[tableKey] || null;
+}
+
+function isBranchScopedColumn(tableKey, colKey) {
+  const rule = getBranchScopeRule(tableKey);
+  return Boolean(rule && rule.columns.includes(colKey));
+}
+
+function rowMatchesLockedBranch(tableKey, row, locked) {
+  if (!locked) return true;
+  const rule = getBranchScopeRule(tableKey);
+  if (!rule) return true;
+  return rule.columns.some(col => {
+    const v = String(row?.[col] || "").trim().toUpperCase();
+    return v === locked || (rule.includeAll && v === "ALL");
+  });
+}
+
+function buildScopedTableReadPath(tableKey, cfg) {
+  const locked = getSystemControlLockedBranch();
+  const rule = getBranchScopeRule(tableKey);
+  let path = `${tableKey}?select=*&order=${cfg.orderBy}`;
+  if (locked && rule && rule.columns.length === 1 && !rule.includeAll) {
+    path += `&${rule.columns[0]}=eq.${encodeURIComponent(locked)}`;
+  }
+  return path;
+}
+
+// Returns the value a branch field must keep for this user/mode, or null when
+// the field is editable. On create the locked branch is forced; on edit the
+// existing branch is preserved so a branch admin cannot move a row out.
+function getLockedBranchFieldValue(tableKey, colKey, mode, existingRow) {
+  const locked = getSystemControlLockedBranch();
+  if (!locked || !isBranchScopedColumn(tableKey, colKey)) return null;
+  if (tableKey === "stock_transfers" && colKey === "to_branch" && mode === "CREATE") return null;
+  if (mode === "EDIT" && existingRow) {
+    const current = String(existingRow[colKey] ?? "").trim().toUpperCase();
+    if (current) return current;
+  }
+  return locked;
 }
 
 function setDbStatus(mode, text) {
@@ -570,7 +643,7 @@ async function selectTable(tableKey) {
   const allSchemas = getTableSchemas();
   if (!schemas[tableKey]) {
     if (allSchemas[tableKey] && !isPrimaryOwner()) {
-      toast("Owner access required for that table.");
+      toast("That System Control category is not enabled on your account.");
     } else {
       toast("Table not found or not visible to your role.");
     }
@@ -616,6 +689,7 @@ async function loadActiveTable(showToastMsg = false) {
 
   try {
     let rows = [];
+    const lockedBranch = getSystemControlLockedBranch();
     if (state.activeTableKey === "pos_users") {
       try {
         rows = await sbAdminListUsers(state.activeUser?.pin || "");
@@ -633,13 +707,17 @@ async function loadActiveTable(showToastMsg = false) {
         if (showToastMsg) toast("Access logs: " + (err.message || "Active ADMIN or BOSS PIN required"));
       }
     } else {
-      rows = await sbFetchAllPages(`${state.activeTableKey}?select=*&order=${cfg.orderBy}`, 20);
+      rows = await sbFetchAllPages(buildScopedTableReadPath(state.activeTableKey, cfg), 20);
     }
 
     if (state.activeTableKey === "pos_users" && !isPrimaryOwner()) {
       // admin_list_users already hides Owner rows server-side; this is the
       // client backstop so an older RPC build cannot leak the row either.
       rows = rows.filter(r => !isOwnerUserRow(r));
+    }
+
+    if (lockedBranch) {
+      rows = rows.filter(r => rowMatchesLockedBranch(state.activeTableKey, r, lockedBranch));
     }
 
     state.rows = rows;
@@ -767,6 +845,10 @@ function renderEditableGrid() {
       }
       if (cfg.readOnly || col.type === "readonly") {
         return `<td class="p-2 text-slate-700 font-medium">${esc(curVal ?? "—")}</td>`;
+      }
+      const branchLockedValue = getLockedBranchFieldValue(state.activeTableKey, col.key, "EDIT", row);
+      if (branchLockedValue !== null) {
+        return `<td class="p-2 text-slate-700 font-medium" title="Locked to your assigned branch">🔒 ${esc(curVal ?? branchLockedValue)}</td>`;
       }
       if (col.type === "boolean") {
         return `<td class="p-2 text-center">
@@ -986,19 +1068,28 @@ async function deleteSingleRow(pkStr) {
 // =========================================================================
 // FULL-ROW ADD / EDIT MODAL (WITH INTERACTIVE ACCESS CONTROL TREE)
 // =========================================================================
-function renderAccessControlTreeEditor(currentMods) {
+function renderAccessControlTreeEditor(currentMods, options = {}) {
   const mods = parseAllowedModules(currentMods);
   const isAll = mods.includes("ALL");
-  const activeSet = new Set(isAll ? ALL_TREE_PERMISSION_KEYS : mods);
+  // "ALL" covers every normal module plus Master Setup, never the Owner-only
+  // category. Keep the owner-only key explicit so the checkbox and the stored
+  // permission always agree.
+  const activeSet = new Set(isAll ? NORMAL_TREE_PERMISSION_KEYS : mods);
+  if (mods.includes("sys_owner_tables")) activeSet.add("sys_owner_tables");
+  const canEditTree = Boolean(options.canEditTree);
+  const canGrantOwnerCategory = Boolean(options.canGrantOwnerCategory);
+  const allNormalChecked = NORMAL_TREE_PERMISSION_KEYS.every(k => activeSet.has(k));
 
   return `<div class="sm:col-span-2 rounded-2xl border-2 border-indigo-200 bg-indigo-50/40 p-3.5 space-y-3" id="accessTreeEditorWrap">
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 pb-2">
       <div>
         <div class="text-xs font-extrabold text-indigo-950">🌳 Module &amp; Sub-Feature Access Control Tree</div>
-        <p class="text-[11px] text-indigo-800">Uncheck "ALL (Full Access)" to restrict this user to specific modules, tabs, or Stock Transfer approval rights.</p>
+        <p class="text-[11px] text-indigo-800">${canEditTree
+          ? "Uncheck \"ALL (Full Access)\" to restrict this user to specific modules, tabs, or Stock Transfer approval rights. The Owner-only category is separate from Master Setup and stays unchecked unless you explicitly check it."
+          : "Only the Owner can change the access tree. The permissions shown here are preserved exactly as they are."}</p>
       </div>
-      <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer select-none shadow-2xs">
-        <input id="chkTreeAll" type="checkbox" ${isAll ? "checked" : ""} class="w-4 h-4 rounded border-white/40 text-emerald-900" />
+      <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer select-none shadow-2xs ${canEditTree ? "" : "opacity-60 cursor-not-allowed"}">
+        <input id="chkTreeAll" type="checkbox" ${allNormalChecked ? "checked" : ""} ${canEditTree ? "" : "disabled"} class="w-4 h-4 rounded border-white/40 text-emerald-900" />
         <span>ALL (Full Access)</span>
       </label>
     </div>
@@ -1006,17 +1097,25 @@ function renderAccessControlTreeEditor(currentMods) {
     <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
       ${ACCESS_TREE_MODULES.map(mod => {
         const allChecked = mod.items.every(i => activeSet.has(i.key));
+        const isSysControl = mod.id === "mod_sys_control";
         return `<div class="rounded-xl border border-slate-200 bg-white p-2.5 space-y-1.5">
           <label class="flex items-center gap-2 font-extrabold text-xs text-slate-900 border-b border-slate-100 pb-1.5 cursor-pointer select-none">
-            <input type="checkbox" data-treemod="${esc(mod.id)}" ${allChecked ? "checked" : ""} class="tree-mod-chk w-4 h-4 rounded border-slate-300 text-indigo-600" />
+            ${isSysControl
+              ? `<span class="text-slate-500" title="Master Setup and the Owner-only category are granted separately below">🔒</span>`
+              : `<input type="checkbox" data-treemod="${esc(mod.id)}" ${allChecked ? "checked" : ""} ${canEditTree ? "" : "disabled"} class="tree-mod-chk w-4 h-4 rounded border-slate-300 text-indigo-600" />`}
             <span>${esc(mod.label)}</span>
           </label>
           <div class="pl-5 space-y-1">
-            ${mod.items.map(item => `
-              <label class="flex items-center gap-2 text-[11px] font-medium text-slate-700 hover:text-slate-950 cursor-pointer select-none">
-                <input type="checkbox" data-treekey="${esc(item.key)}" data-parentmod="${esc(mod.id)}" ${activeSet.has(item.key) ? "checked" : ""} class="tree-item-chk w-3.5 h-3.5 rounded border-slate-300 text-teal-600" />
+            ${mod.items.map(item => {
+              const ownerOnly = item.key === "sys_owner_tables";
+              const itemDisabled = !canEditTree || (ownerOnly && !canGrantOwnerCategory);
+              return `
+              <label class="flex items-center gap-2 text-[11px] font-medium text-slate-700 hover:text-slate-950 cursor-pointer select-none ${itemDisabled ? "opacity-70 cursor-not-allowed hover:text-slate-700" : ""}">
+                <input type="checkbox" data-treekey="${esc(item.key)}" data-parentmod="${esc(mod.id)}" data-owner-only="${ownerOnly ? "1" : "0"}" ${activeSet.has(item.key) ? "checked" : ""} ${itemDisabled ? "disabled" : ""} class="tree-item-chk w-3.5 h-3.5 rounded border-slate-300 text-teal-600" />
                 <span>${esc(item.label)}</span>
-              </label>`).join("")}
+                ${ownerOnly ? `<span class="ml-auto text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 font-extrabold">Owner only</span>` : ""}
+              </label>`;
+            }).join("")}
           </div>
         </div>`;
       }).join("")}
@@ -1033,20 +1132,28 @@ function wireAccessTreeEvents() {
 
   const syncParentStates = () => {
     modChks.forEach(mc => {
-      const children = itemChks.filter(ic => ic.dataset.parentmod === mc.dataset.treemod);
+      const children = itemChks.filter(ic => ic.dataset.parentmod === mc.dataset.treemod && !ic.disabled);
       mc.checked = children.length > 0 && children.every(c => c.checked);
     });
-    chkAll.checked = itemChks.every(ic => ic.checked);
+    const normalChks = itemChks.filter(ic => !OWNER_ONLY_TREE_KEYS.includes(ic.dataset.treekey));
+    chkAll.checked = normalChks.length > 0 && normalChks.every(ic => ic.checked);
   };
 
-  chkAll.addEventListener("change", () => {
-    itemChks.forEach(ic => { ic.checked = chkAll.checked; });
-    modChks.forEach(mc => { mc.checked = chkAll.checked; });
+  if (chkAll) chkAll.addEventListener("change", () => {
+    // ALL toggles every normal module, including Master Setup. The Owner-only
+    // category is deliberately left alone and must be checked explicitly.
+    itemChks
+      .filter(ic => !ic.disabled && !OWNER_ONLY_TREE_KEYS.includes(ic.dataset.treekey))
+      .forEach(ic => { ic.checked = chkAll.checked; });
+    modChks.forEach(mc => {
+      const children = itemChks.filter(ic => ic.dataset.parentmod === mc.dataset.treemod && !ic.disabled);
+      mc.checked = children.length > 0 && children.every(c => c.checked);
+    });
   });
 
   modChks.forEach(mc => {
     mc.addEventListener("change", () => {
-      itemChks.filter(ic => ic.dataset.parentmod === mc.dataset.treemod).forEach(ic => { ic.checked = mc.checked; });
+      itemChks.filter(ic => ic.dataset.parentmod === mc.dataset.treemod && !ic.disabled).forEach(ic => { ic.checked = mc.checked; });
       syncParentStates();
     });
   });
@@ -1059,10 +1166,23 @@ function wireAccessTreeEvents() {
 function readAccessTreeSelections() {
   const wrap = $("accessTreeEditorWrap");
   if (!wrap) return ["ALL"];
-  const chkAll = $("chkTreeAll");
   const itemChks = [...wrap.querySelectorAll(".tree-item-chk")];
-  if (chkAll?.checked || itemChks.every(ic => ic.checked)) return ["ALL"];
-  return itemChks.filter(ic => ic.checked).map(ic => ic.dataset.treekey);
+  const editable = itemChks.filter(ic => !ic.disabled);
+  const preserved = itemChks.filter(ic => ic.disabled && ic.checked).map(ic => ic.dataset.treekey);
+  const checked = editable.filter(ic => ic.checked).map(ic => ic.dataset.treekey);
+  const result = [...new Set([...preserved, ...checked])];
+  const normalChks = itemChks.filter(ic => !OWNER_ONLY_TREE_KEYS.includes(ic.dataset.treekey));
+  const ownerChks = itemChks.filter(ic => OWNER_ONLY_TREE_KEYS.includes(ic.dataset.treekey));
+  const allNormalChecked = normalChks.length > 0 && normalChks.every(ic => ic.checked);
+  const ownerChecked = ownerChks.some(ic => ic.checked);
+
+  // "ALL" is the normal-module wildcard, not an Owner grant. When the
+  // Owner-only category is also checked, store it alongside ALL so a later
+  // parser cannot lose the explicit owner permission.
+  if (allNormalChecked) {
+    return ownerChecked ? ["ALL", "sys_owner_tables"] : ["ALL"];
+  }
+  return result;
 }
 
 function openFullRowModal(mode, pkStr = null) {
@@ -1083,7 +1203,10 @@ function openFullRowModal(mode, pkStr = null) {
       : (col.defaultVal ? col.defaultVal() : "");
 
     if (col.type === "access_tree") {
-      return renderAccessControlTreeEditor(val);
+      return renderAccessControlTreeEditor(val, {
+        canEditTree: isPrimaryOwner(),
+        canGrantOwnerCategory: isPrimaryOwner()
+      });
     }
 
     if (col.type === "boolean") {
@@ -1095,6 +1218,17 @@ function openFullRowModal(mode, pkStr = null) {
 
     if (col.type === "select") {
       const opts = typeof col.options === "function" ? col.options() : col.options;
+      const branchLock = getLockedBranchFieldValue(state.activeTableKey, col.key, mode, existing);
+      if (branchLock !== null) {
+        const lockVal = String(branchLock).toUpperCase();
+        const lockOpts = opts.includes(lockVal) ? opts : [lockVal, ...opts];
+        return `<div>
+          <label for="mfield_${esc(col.key)}" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">${esc(col.label)}${col.required ? " *" : ""} <span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">Branch lock</span></label>
+          <select id="mfield_${esc(col.key)}" data-mkey="${esc(col.key)}" disabled class="w-full bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-600 cursor-not-allowed">
+            ${lockOpts.map(o => `<option value="${esc(o)}" ${o === lockVal ? "selected" : ""}>${esc(o)}</option>`).join("")}
+          </select>
+        </div>`;
+      }
       const curStr = String(val ?? "").toUpperCase();
       const fullOpts = opts.includes(curStr) ? opts : (curStr ? [curStr, ...opts] : opts);
       return `<div>
@@ -1125,11 +1259,23 @@ async function submitRowModal() {
   const cfg = getVisibleTableSchemas()[state.activeTableKey];
   if (!cfg) return;
   const payload = {};
+  const existingRow = state.modalMode === "EDIT"
+    ? state.rows.find(r => String(r[cfg.pk]) === String(state.modalPk))
+    : null;
 
   for (const col of cfg.columns) {
     if (col.type === "readonly") continue;
     if (col.type === "access_tree") {
-      payload[col.key] = readAccessTreeSelections();
+      if (!isPrimaryOwner()) {
+        // Only the Owner changes permissions. Preserve the target's current
+        // tree (or start a new account with no access) so an ADMIN cannot
+        // promote themselves or anyone else through the users editor.
+        payload[col.key] = state.modalMode === "EDIT" && existingRow
+          ? parseAllowedModules(existingRow[col.key])
+          : [];
+      } else {
+        payload[col.key] = readAccessTreeSelections();
+      }
       continue;
     }
     const el = $("rowEditorForm").querySelector(`[data-mkey="${col.key}"]`);
@@ -1139,6 +1285,11 @@ async function submitRowModal() {
     if (col.type === "boolean") val = el.checked;
     else if (col.type === "number") val = el.value === "" ? 0 : Number(el.value);
     else val = col.upper ? el.value.trim().toUpperCase() : el.value.trim();
+
+    // Backstop: a branch-locked user can never submit another branch, even if
+    // the disabled control is tampered with in devtools.
+    const branchLock = getLockedBranchFieldValue(state.activeTableKey, col.key, state.modalMode, existingRow);
+    if (branchLock !== null) val = branchLock;
 
     const isPinCol = state.activeTableKey === "pos_users" && col.key === "pin";
     const isReq = isPinCol ? (state.modalMode === "CREATE") : Boolean(col.required);
@@ -1157,9 +1308,7 @@ async function submitRowModal() {
 
   try {
     if (state.activeTableKey === "pos_users") {
-      const editTarget = state.modalMode === "EDIT"
-        ? state.rows.find(r => String(r[cfg.pk]) === String(state.modalPk))
-        : null;
+      const editTarget = existingRow;
       if (isOwnerUserRow(editTarget) && !isPrimaryOwner()) {
         toast("Owner access required for that account.");
         return;
@@ -1637,7 +1786,11 @@ async function unlockSystemControlForUser(user) {
   if (!ownerFlag) {
     // Non-Owner ADMINs can read the users list (owner row filtered by the RPC).
     // Other master-setup roles cannot, so land them on a readable table.
-    state.activeTableKey = String(user.role || "").toUpperCase() === "ADMIN" ? "pos_users" : "pos_branches";
+    // If the account only has the Owner-only category, land on the first
+    // visible table instead of a hidden one.
+    const visible = getVisibleTableSchemas();
+    const preferred = String(user.role || "").toUpperCase() === "ADMIN" ? "pos_users" : "pos_branches";
+    state.activeTableKey = visible[preferred] ? preferred : (Object.keys(visible)[0] || preferred);
   }
 
   $("userUidLabel").textContent = `${user.name} • ${user.role}`;
