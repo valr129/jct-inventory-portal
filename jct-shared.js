@@ -236,33 +236,43 @@ function parseAllowedModules(raw) {
 function isOwnerAccount(activeUser) {
   if (!activeUser) return false;
   // Owner identity is the account itself, never a permission checkbox.
-  // sys_owner_tables is a delegable System Control category; it must not turn
-  // an ADMIN/BOSS into the Owner (branch bypass, owner row, backup, etc.).
+  // sys_owner_tables is a retired category; a leftover value must not turn an
+  // ADMIN/BOSS into the Owner (branch bypass, owner row, backup, etc.) and it
+  // must never unlock Groups 1 & 3 again.
   return Number(activeUser.id) === 1 ||
     /\bOWNER\b/.test(String(activeUser.name || "").toUpperCase());
 }
 
-// System Control is split into two independent categories:
+// System Control is split into two categories:
 //   master = Group 2 (Users, Branches & Dropdowns)
 //   owner  = Group 1 (Live Transaction Tables) + Group 3 (Portal Content)
-// The Owner sees both. Everyone else sees exactly what is checked on their
-// account. ALL covers the normal modules and Master Setup, but the owner-only
-// category stays an explicit grant.
+// The Owner sees both. Group 2 additionally needs ALL, sys_master_setup,
+// sys_admin, or the ADMIN role. Groups 1 & 3 are identity-only: they are never
+// granted by a checkbox, so a delegated ADMIN/BOSS cannot open them.
 function hasSystemControlGroupAccess(activeUser, group) {
   if (!activeUser) return false;
   if (isOwnerAccount(activeUser)) return true;
-  const mods = parseAllowedModules(activeUser.allowed_modules);
-  const role = getUserRole(activeUser);
+  if (group === "owner") return false;
   if (group === "master") {
+    const mods = parseAllowedModules(activeUser.allowed_modules);
+    const role = getUserRole(activeUser);
     return mods.includes("ALL") ||
       mods.includes("sys_master_setup") ||
       mods.includes("sys_admin") ||
       role === "ADMIN";
   }
-  if (group === "owner") {
-    return mods.includes("sys_owner_tables");
-  }
   return false;
+}
+
+// Delegated user administration: the Owner always; otherwise only an ADMIN or
+// BOSS whose account carries the explicit sys_master_setup permission. "ALL"
+// alone does not grant it. The server mirrors this in 19_delegated_access_tree.
+function canManageUserAccessTrees(activeUser) {
+  if (!activeUser) return false;
+  if (isOwnerAccount(activeUser)) return true;
+  const role = getUserRole(activeUser);
+  if (role !== "ADMIN" && role !== "BOSS") return false;
+  return parseAllowedModules(activeUser.allowed_modules).includes("sys_master_setup");
 }
 
 function getLockedUserBranch(activeUser) {
@@ -314,14 +324,16 @@ function hasPermission(activeUser, permKey) {
 }
 
 // Mirrors the System Control page gate so the launcher and page agree.
+// A leftover sys_owner_tables value no longer opens the page: the Owner-only
+// tables are hidden from every non-Owner, so that permission has nothing left
+// to show.
 function canAccessSystemControlUser(activeUser) {
   if (!activeUser) return false;
   if (isAdminOnly(activeUser)) return true;
   const mods = parseAllowedModules(activeUser.allowed_modules);
   return mods.includes("ALL") ||
     mods.includes("sys_master_setup") ||
-    mods.includes("sys_admin") ||
-    mods.includes("sys_owner_tables");
+    mods.includes("sys_admin");
 }
 
 // =========================================================================

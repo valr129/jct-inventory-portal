@@ -54,23 +54,32 @@ const ACCESS_TREE_MODULES = [
     id: "mod_sys_control",
     label: "5. System Control",
     items: [
-      { key: "sys_master_setup", label: "2. Users, Branches & Dropdowns (Master Setup)" },
-      { key: "sys_owner_tables", label: "1. Live Transaction Tables & 3. Portal Content (Owner Only)" }
+      { key: "sys_master_setup", label: "2. Users, Branches & Dropdowns (Master Setup + access-tree editing)" }
     ]
   }
 ];
 
 const ALL_TREE_PERMISSION_KEYS = ACCESS_TREE_MODULES.flatMap(m => m.items.map(i => i.key));
+// The old Owner-only category is retired. Keep the key listed so a leftover
+// value is stripped from the tree editor and never granted again.
 const OWNER_ONLY_TREE_KEYS = Object.freeze(["sys_owner_tables"]);
-const NORMAL_TREE_PERMISSION_KEYS = ALL_TREE_PERMISSION_KEYS.filter(k => !OWNER_ONLY_TREE_KEYS.includes(k));
+// Master Setup is granted separately from "ALL (Full Access)" so that full
+// module access does not silently hand over user administration.
+const SEPARATE_GRANT_TREE_KEYS = Object.freeze(["sys_master_setup"]);
+const NORMAL_TREE_PERMISSION_KEYS = ALL_TREE_PERMISSION_KEYS.filter(
+  k => !OWNER_ONLY_TREE_KEYS.includes(k)
+);
+const BULK_ALL_TREE_KEYS = NORMAL_TREE_PERMISSION_KEYS.filter(
+  k => !SEPARATE_GRANT_TREE_KEYS.includes(k)
+);
 
 function formatAccessSummary(mods) {
   const arr = parseAllowedModules(mods);
-  const hasOwnerTables = arr.includes("sys_owner_tables");
-  if (arr.includes("ALL")) return hasOwnerTables ? "ALL + Owner Tables" : "ALL (Full Access)";
-  const valid = arr.filter(k => ALL_TREE_PERMISSION_KEYS.includes(k));
-  const hasAllNormal = NORMAL_TREE_PERMISSION_KEYS.every(k => valid.includes(k));
-  if (hasAllNormal) return hasOwnerTables ? "ALL + Owner Tables" : "ALL (Full Access)";
+  const hasMasterSetup = arr.includes("sys_master_setup");
+  if (arr.includes("ALL")) return hasMasterSetup ? "ALL + Master Setup" : "ALL (Full Access)";
+  const valid = arr.filter(k => NORMAL_TREE_PERMISSION_KEYS.includes(k));
+  const hasAllNormal = BULK_ALL_TREE_KEYS.every(k => valid.includes(k));
+  if (hasAllNormal) return hasMasterSetup ? "ALL + Master Setup" : "ALL (Full Access)";
   return `${valid.length} permission${valid.length === 1 ? "" : "s"}`;
 }
 
@@ -106,6 +115,24 @@ function isPrimaryOwner() {
   return isOwnerUserRow(state.activeUser);
 }
 
+// The Owner always edits. A delegated ADMIN/BOSS needs the explicit Master
+// Setup permission, may not touch the Owner row, and may not change their own
+// tree (that would be self-promotion).
+function canEditAccessTreeFor(targetRow) {
+  if (isPrimaryOwner()) return true;
+  if (isOwnerUserRow(targetRow)) return false;
+  if (targetRow && Number(targetRow.id) === Number(state.activeUser?.id)) return false;
+  return canManageUserAccessTrees(state.activeUser);
+}
+
+// Mirrors verify_user_admin_pin_internal: an ADMIN can always read the users
+// list (read-only tree); a BOSS needs the explicit Master Setup permission.
+function canReadUserAdminList(activeUser) {
+  if (!activeUser) return false;
+  if (getUserRole(activeUser) === "ADMIN") return true;
+  return canManageUserAccessTrees(activeUser);
+}
+
 function canAccessSystemControl() {
   return canAccessSystemControlUser(state.activeUser);
 }
@@ -116,9 +143,11 @@ function getVisibleTableSchemas() {
   Object.entries(all).forEach(([k, cfg]) => {
     const group = String(cfg.group || "");
     const category = group.startsWith("2.") ? "master" : "owner";
-    if (hasSystemControlGroupAccess(state.activeUser, category)) {
-      filtered[k] = cfg;
-    }
+    if (!hasSystemControlGroupAccess(state.activeUser, category)) return;
+    // pos_users is served by an admin RPC, not a public table. Hide it from
+    // accounts the RPC would reject so they never see a silent empty grid.
+    if (k === "pos_users" && !canReadUserAdminList(state.activeUser)) return;
+    filtered[k] = cfg;
   });
   return filtered;
 }
@@ -1071,22 +1100,21 @@ async function deleteSingleRow(pkStr) {
 function renderAccessControlTreeEditor(currentMods, options = {}) {
   const mods = parseAllowedModules(currentMods);
   const isAll = mods.includes("ALL");
-  // "ALL" covers every normal module plus Master Setup, never the Owner-only
-  // category. Keep the owner-only key explicit so the checkbox and the stored
-  // permission always agree.
-  const activeSet = new Set(isAll ? NORMAL_TREE_PERMISSION_KEYS : mods);
-  if (mods.includes("sys_owner_tables")) activeSet.add("sys_owner_tables");
+  // "ALL" covers every normal module except Master Setup. Master Setup is an
+  // explicit delegation of user administration, so it is granted separately.
+  // The retired Owner-only key has no checkbox and is never rendered.
+  const activeSet = new Set(isAll ? BULK_ALL_TREE_KEYS : mods);
+  if (isAll && mods.includes("sys_master_setup")) activeSet.add("sys_master_setup");
   const canEditTree = Boolean(options.canEditTree);
-  const canGrantOwnerCategory = Boolean(options.canGrantOwnerCategory);
-  const allNormalChecked = NORMAL_TREE_PERMISSION_KEYS.every(k => activeSet.has(k));
+  const allNormalChecked = BULK_ALL_TREE_KEYS.every(k => activeSet.has(k));
 
   return `<div class="sm:col-span-2 rounded-2xl border-2 border-indigo-200 bg-indigo-50/40 p-3.5 space-y-3" id="accessTreeEditorWrap">
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 pb-2">
       <div>
         <div class="text-xs font-extrabold text-indigo-950">🌳 Module &amp; Sub-Feature Access Control Tree</div>
         <p class="text-[11px] text-indigo-800">${canEditTree
-          ? "Uncheck \"ALL (Full Access)\" to restrict this user to specific modules, tabs, or Stock Transfer approval rights. The Owner-only category is separate from Master Setup and stays unchecked unless you explicitly check it."
-          : "Only the Owner can change the access tree. The permissions shown here are preserved exactly as they are."}</p>
+          ? "Check the modules and tabs this account can use. \"ALL (Full Access)\" covers every module except Master Setup; check Master Setup separately to let an ADMIN or BOSS manage other users and access trees. Owner-only System Control groups are not listed and cannot be granted."
+          : "Only the Owner or a delegated Master Setup account can change this tree. The permissions shown here are preserved exactly as they are."}</p>
       </div>
       <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer select-none shadow-2xs ${canEditTree ? "" : "opacity-60 cursor-not-allowed"}">
         <input id="chkTreeAll" type="checkbox" ${allNormalChecked ? "checked" : ""} ${canEditTree ? "" : "disabled"} class="w-4 h-4 rounded border-white/40 text-emerald-900" />
@@ -1097,23 +1125,17 @@ function renderAccessControlTreeEditor(currentMods, options = {}) {
     <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
       ${ACCESS_TREE_MODULES.map(mod => {
         const allChecked = mod.items.every(i => activeSet.has(i.key));
-        const isSysControl = mod.id === "mod_sys_control";
         return `<div class="rounded-xl border border-slate-200 bg-white p-2.5 space-y-1.5">
           <label class="flex items-center gap-2 font-extrabold text-xs text-slate-900 border-b border-slate-100 pb-1.5 cursor-pointer select-none">
-            ${isSysControl
-              ? `<span class="text-slate-500" title="Master Setup and the Owner-only category are granted separately below">🔒</span>`
-              : `<input type="checkbox" data-treemod="${esc(mod.id)}" ${allChecked ? "checked" : ""} ${canEditTree ? "" : "disabled"} class="tree-mod-chk w-4 h-4 rounded border-slate-300 text-indigo-600" />`}
+            <input type="checkbox" data-treemod="${esc(mod.id)}" ${allChecked ? "checked" : ""} ${canEditTree ? "" : "disabled"} class="tree-mod-chk w-4 h-4 rounded border-slate-300 text-indigo-600" />
             <span>${esc(mod.label)}</span>
           </label>
           <div class="pl-5 space-y-1">
             ${mod.items.map(item => {
-              const ownerOnly = item.key === "sys_owner_tables";
-              const itemDisabled = !canEditTree || (ownerOnly && !canGrantOwnerCategory);
               return `
-              <label class="flex items-center gap-2 text-[11px] font-medium text-slate-700 hover:text-slate-950 cursor-pointer select-none ${itemDisabled ? "opacity-70 cursor-not-allowed hover:text-slate-700" : ""}">
-                <input type="checkbox" data-treekey="${esc(item.key)}" data-parentmod="${esc(mod.id)}" data-owner-only="${ownerOnly ? "1" : "0"}" ${activeSet.has(item.key) ? "checked" : ""} ${itemDisabled ? "disabled" : ""} class="tree-item-chk w-3.5 h-3.5 rounded border-slate-300 text-teal-600" />
+              <label class="flex items-center gap-2 text-[11px] font-medium text-slate-700 hover:text-slate-950 cursor-pointer select-none ${!canEditTree ? "opacity-70 cursor-not-allowed hover:text-slate-700" : ""}">
+                <input type="checkbox" data-treekey="${esc(item.key)}" data-parentmod="${esc(mod.id)}" ${activeSet.has(item.key) ? "checked" : ""} ${canEditTree ? "" : "disabled"} class="tree-item-chk w-3.5 h-3.5 rounded border-slate-300 text-teal-600" />
                 <span>${esc(item.label)}</span>
-                ${ownerOnly ? `<span class="ml-auto text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 font-extrabold">Owner only</span>` : ""}
               </label>`;
             }).join("")}
           </div>
@@ -1135,15 +1157,17 @@ function wireAccessTreeEvents() {
       const children = itemChks.filter(ic => ic.dataset.parentmod === mc.dataset.treemod && !ic.disabled);
       mc.checked = children.length > 0 && children.every(c => c.checked);
     });
-    const normalChks = itemChks.filter(ic => !OWNER_ONLY_TREE_KEYS.includes(ic.dataset.treekey));
-    chkAll.checked = normalChks.length > 0 && normalChks.every(ic => ic.checked);
+    if (chkAll) {
+      const bulkChks = itemChks.filter(ic => BULK_ALL_TREE_KEYS.includes(ic.dataset.treekey));
+      chkAll.checked = bulkChks.length > 0 && bulkChks.every(ic => ic.checked);
+    }
   };
 
   if (chkAll) chkAll.addEventListener("change", () => {
-    // ALL toggles every normal module, including Master Setup. The Owner-only
-    // category is deliberately left alone and must be checked explicitly.
+    // ALL toggles every normal module, but deliberately leaves Master Setup
+    // alone: user administration is a separate, explicit grant.
     itemChks
-      .filter(ic => !ic.disabled && !OWNER_ONLY_TREE_KEYS.includes(ic.dataset.treekey))
+      .filter(ic => !ic.disabled && BULK_ALL_TREE_KEYS.includes(ic.dataset.treekey))
       .forEach(ic => { ic.checked = chkAll.checked; });
     modChks.forEach(mc => {
       const children = itemChks.filter(ic => ic.dataset.parentmod === mc.dataset.treemod && !ic.disabled);
@@ -1171,16 +1195,15 @@ function readAccessTreeSelections() {
   const preserved = itemChks.filter(ic => ic.disabled && ic.checked).map(ic => ic.dataset.treekey);
   const checked = editable.filter(ic => ic.checked).map(ic => ic.dataset.treekey);
   const result = [...new Set([...preserved, ...checked])];
-  const normalChks = itemChks.filter(ic => !OWNER_ONLY_TREE_KEYS.includes(ic.dataset.treekey));
-  const ownerChks = itemChks.filter(ic => OWNER_ONLY_TREE_KEYS.includes(ic.dataset.treekey));
-  const allNormalChecked = normalChks.length > 0 && normalChks.every(ic => ic.checked);
-  const ownerChecked = ownerChks.some(ic => ic.checked);
+  const bulkChks = itemChks.filter(ic => BULK_ALL_TREE_KEYS.includes(ic.dataset.treekey));
+  const allBulkChecked = bulkChks.length > 0 && bulkChks.every(ic => ic.checked);
+  const masterChecked = itemChks.some(ic => ic.dataset.treekey === "sys_master_setup" && ic.checked);
 
-  // "ALL" is the normal-module wildcard, not an Owner grant. When the
-  // Owner-only category is also checked, store it alongside ALL so a later
-  // parser cannot lose the explicit owner permission.
-  if (allNormalChecked) {
-    return ownerChecked ? ["ALL", "sys_owner_tables"] : ["ALL"];
+  // "ALL" is the module wildcard. Master Setup is stored alongside it when
+  // checked so delegated user administration stays explicit and survives a
+  // later parser that treats ALL as modules-only.
+  if (allBulkChecked) {
+    return masterChecked ? ["ALL", "sys_master_setup"] : ["ALL"];
   }
   return result;
 }
@@ -1204,8 +1227,7 @@ function openFullRowModal(mode, pkStr = null) {
 
     if (col.type === "access_tree") {
       return renderAccessControlTreeEditor(val, {
-        canEditTree: isPrimaryOwner(),
-        canGrantOwnerCategory: isPrimaryOwner()
+        canEditTree: canEditAccessTreeFor(existing)
       });
     }
 
@@ -1266,10 +1288,10 @@ async function submitRowModal() {
   for (const col of cfg.columns) {
     if (col.type === "readonly") continue;
     if (col.type === "access_tree") {
-      if (!isPrimaryOwner()) {
-        // Only the Owner changes permissions. Preserve the target's current
-        // tree (or start a new account with no access) so an ADMIN cannot
-        // promote themselves or anyone else through the users editor.
+      if (!canEditAccessTreeFor(existingRow)) {
+        // No delegation (or an Owner/self target): preserve the target's
+        // current tree, and start a new account with no access. The server
+        // enforces the same rule.
         payload[col.key] = state.modalMode === "EDIT" && existingRow
           ? parseAllowedModules(existingRow[col.key])
           : [];
@@ -1784,12 +1806,12 @@ async function unlockSystemControlForUser(user) {
   $("ownerScopeBadge")?.classList.toggle("hidden", !ownerFlag);
   $("btnBackupRestore")?.classList.toggle("hidden", !ownerFlag);
   if (!ownerFlag) {
-    // Non-Owner ADMINs can read the users list (owner row filtered by the RPC).
-    // Other master-setup roles cannot, so land them on a readable table.
-    // If the account only has the Owner-only category, land on the first
-    // visible table instead of a hidden one.
+    // ADMINs and delegated Master Setup accounts can read the users list (the
+    // RPC filters the Owner row and other branches). Other master-setup roles
+    // land on a readable table.
     const visible = getVisibleTableSchemas();
-    const preferred = String(user.role || "").toUpperCase() === "ADMIN" ? "pos_users" : "pos_branches";
+    const canSeeUsers = canReadUserAdminList(user);
+    const preferred = canSeeUsers ? "pos_users" : "pos_branches";
     state.activeTableKey = visible[preferred] ? preferred : (Object.keys(visible)[0] || preferred);
   }
 

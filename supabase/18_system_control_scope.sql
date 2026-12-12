@@ -2,6 +2,8 @@
 -- 18 - SYSTEM CONTROL SCOPE FIX (owner identity + branch-scoped user admin)
 -- =============================================================================
 -- RUN ORDER: after 14 and 16. Safe to re-run.
+-- NOTE: 19_delegated_access_tree.sql supersedes the user-administration
+-- functions below. If you re-run 18, re-run 19 afterwards.
 --
 -- WHY THIS EXISTS
 --   An earlier build of 16 treated allowed_modules containing "sys_owner_tables"
