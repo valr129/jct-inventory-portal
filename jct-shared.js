@@ -49,7 +49,7 @@ const LOCKED_CONFIG_TABLES = new Set([
 ]);
 
 // ---- Role hierarchy ----
-const ROLE_RANK = { STAFF: 1, MANAGER: 2, BOSS: 3, ADMIN: 4 };
+const ROLE_RANK = { STAFF: 1, MANAGER: 2, ADMIN: 3, EXECUTIVE: 4, BOSS: 4 };
 
 // ---- DOM helper ----
 const $ = (id) => document.getElementById(id);
@@ -236,77 +236,76 @@ function parseAllowedModules(raw) {
 function isOwnerAccount(activeUser) {
   if (!activeUser) return false;
   // Owner identity is the account itself, never a permission checkbox.
-  // sys_owner_tables is a retired category; a leftover value must not turn an
-  // ADMIN/BOSS into the Owner (branch bypass, owner row, backup, etc.) and it
-  // must never unlock Groups 1 & 3 again.
+  // sys_owner_tables and sys_master_setup are retired categories; leftover
+  // values are inert and never unlock Owner powers or System Control.
   return Number(activeUser.id) === 1 ||
     /\bOWNER\b/.test(String(activeUser.name || "").toUpperCase());
 }
 
-// System Control is split into two categories:
-//   master = Group 2 (Users, Branches & Dropdowns)
-//   owner  = Group 1 (Live Transaction Tables) + Group 3 (Portal Content)
-// The Owner sees both. Group 2 additionally needs ALL, sys_master_setup,
-// sys_admin, or the ADMIN role. Groups 1 & 3 are identity-only: they are never
-// granted by a checkbox, so a delegated ADMIN/BOSS cannot open them.
-function hasSystemControlGroupAccess(activeUser, group) {
-  if (!activeUser) return false;
-  if (isOwnerAccount(activeUser)) return true;
-  if (group === "owner") return false;
-  if (group === "master") {
-    const mods = parseAllowedModules(activeUser.allowed_modules);
-    const role = getUserRole(activeUser);
-    return mods.includes("ALL") ||
-      mods.includes("sys_master_setup") ||
-      mods.includes("sys_admin") ||
-      role === "ADMIN";
-  }
-  return false;
+// Role priority: Owner (identity) > EXECUTIVE > ADMIN > MANAGER > STAFF.
+// System Control belongs only to the Owner and EXECUTIVE accounts.
+// ADMIN/MANAGER/STAFF use exactly the modules granted in their access tree.
+function isExecutive(activeUser) {
+  return getUserRole(activeUser) === "EXECUTIVE";
 }
 
-// Delegated user administration: the Owner always; otherwise only an ADMIN or
-// BOSS whose account carries the explicit sys_master_setup permission. "ALL"
-// alone does not grant it. The server mirrors this in 19_delegated_access_tree.
+function isOwnerOrExecutive(activeUser) {
+  return isOwnerAccount(activeUser) || isExecutive(activeUser);
+}
+
+// Groups 1, 2 and 3 are visible to the Owner and EXECUTIVE only. The Executive
+// never sees the Owner account itself (enforced by the users RPC).
+function hasSystemControlGroupAccess(activeUser, group) {
+  if (!isOwnerOrExecutive(activeUser)) return false;
+  return group === "master" || group === "owner";
+}
+
+// User administration and access-tree editing: Owner and EXECUTIVE only.
 function canManageUserAccessTrees(activeUser) {
-  if (!activeUser) return false;
-  if (isOwnerAccount(activeUser)) return true;
-  const role = getUserRole(activeUser);
-  if (role !== "ADMIN" && role !== "BOSS") return false;
-  return parseAllowedModules(activeUser.allowed_modules).includes("sys_master_setup");
+  return isOwnerOrExecutive(activeUser);
 }
 
 function getLockedUserBranch(activeUser) {
+  // The Owner is always global. Every other account (including EXECUTIVE) is
+  // global only when its Assigned Branch is ALL, preserving branch scoping.
   if (isOwnerAccount(activeUser)) return "";
   const b = String(activeUser?.branch || "").trim().toUpperCase();
   return (!b || b === "ALL") ? "" : b;
 }
 
 function getUserRole(activeUser) {
-  return String(activeUser?.role || "STAFF").toUpperCase();
+  const role = String(activeUser?.role || "STAFF").toUpperCase();
+  // Legacy cached sessions from before the BOSS -> EXECUTIVE rename.
+  return role === "BOSS" ? "EXECUTIVE" : role;
 }
 
-function isAdminOrBoss(activeUser) {
-  return isAdminOnly(activeUser) || getUserRole(activeUser) === "BOSS";
+function isAdminOrExecutive(activeUser) {
+  return isAdminOnly(activeUser) || isExecutive(activeUser);
 }
 
+// "Admin tools" (live monitor, PIN-reset approvals, bulletin publishing) are
+// available to ADMIN and to the higher Owner/EXECUTIVE accounts.
 function isAdminOnly(activeUser) {
-  return getUserRole(activeUser) === "ADMIN" || isOwnerAccount(activeUser);
+  return isOwnerOrExecutive(activeUser) || getUserRole(activeUser) === "ADMIN";
 }
 
 function hasMinRole(activeUser, minRole) {
   if (isOwnerAccount(activeUser)) return true;
-  return (ROLE_RANK[getUserRole(activeUser)] || 1) >= (ROLE_RANK[String(minRole || "STAFF").toUpperCase()] || 1);
+  const target = String(minRole || "STAFF").toUpperCase();
+  // A portal link saved with the old BOSS minimum still means Executive-level.
+  const targetRank = ROLE_RANK[target === "BOSS" ? "EXECUTIVE" : target] || 1;
+  return (ROLE_RANK[getUserRole(activeUser)] || 1) >= targetRank;
 }
 
 function hasTreePermission(activeUser, permKey, allowedModulesCache) {
-  if (isAdminOnly(activeUser)) return true;
+  if (isOwnerOrExecutive(activeUser)) return true;
   const mods = allowedModulesCache !== undefined ? allowedModulesCache : parseAllowedModules(activeUser?.allowed_modules);
   if (mods.includes("ALL")) return true;
   return mods.includes(permKey);
 }
 
 function hasModuleAccess(activeUser, slug, moduleTreePrefixes) {
-  if (isAdminOnly(activeUser)) return true;
+  if (isOwnerOrExecutive(activeUser)) return true;
   const mods = parseAllowedModules(activeUser?.allowed_modules);
   if (mods.includes("ALL")) return true;
   const prefixes = moduleTreePrefixes && moduleTreePrefixes[slug];
@@ -316,24 +315,17 @@ function hasModuleAccess(activeUser, slug, moduleTreePrefixes) {
 
 function hasPermission(activeUser, permKey) {
   if (!activeUser) return false;
-  if (isOwnerAccount(activeUser)) return true;
-  if (String(activeUser.role || "").toUpperCase() === "ADMIN") return true;
+  if (isOwnerOrExecutive(activeUser)) return true;
   const mods = parseAllowedModules(activeUser.allowed_modules);
   if (mods.includes("ALL")) return true;
   return mods.includes(permKey);
 }
 
 // Mirrors the System Control page gate so the launcher and page agree.
-// A leftover sys_owner_tables value no longer opens the page: the Owner-only
-// tables are hidden from every non-Owner, so that permission has nothing left
-// to show.
+// Only the Owner and EXECUTIVE accounts can open System Control. A module
+// grant, ALL, sys_master_setup or the ADMIN role never opens it.
 function canAccessSystemControlUser(activeUser) {
-  if (!activeUser) return false;
-  if (isAdminOnly(activeUser)) return true;
-  const mods = parseAllowedModules(activeUser.allowed_modules);
-  return mods.includes("ALL") ||
-    mods.includes("sys_master_setup") ||
-    mods.includes("sys_admin");
+  return isOwnerOrExecutive(activeUser);
 }
 
 // =========================================================================
@@ -779,7 +771,7 @@ async function sbRestoreRows(table, rows) {
   return assertRpcOk(r.data);
 }
 
-// Admin/Boss access logsheet. Returns null when the RPC is not installed yet.
+// Admin/Executive access logsheet. Returns null when the RPC is not installed yet.
 async function sbListAccessLogs(limit = 2000) {
   const pin = getActivePin();
   if (!pin) return null;

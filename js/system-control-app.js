@@ -49,37 +49,23 @@ const ACCESS_TREE_MODULES = [
       { key: "pos_eod",         label: "EOD Summary & Z-Reading" },
       { key: "pos_void",        label: "Void / Delete POS Entries" }
     ]
-  },
-  {
-    id: "mod_sys_control",
-    label: "5. System Control",
-    items: [
-      { key: "sys_master_setup", label: "2. Users, Branches & Dropdowns (Master Setup + access-tree editing)" }
-    ]
   }
 ];
 
 const ALL_TREE_PERMISSION_KEYS = ACCESS_TREE_MODULES.flatMap(m => m.items.map(i => i.key));
-// The old Owner-only category is retired. Keep the key listed so a leftover
-// value is stripped from the tree editor and never granted again.
-const OWNER_ONLY_TREE_KEYS = Object.freeze(["sys_owner_tables"]);
-// Master Setup is granted separately from "ALL (Full Access)" so that full
-// module access does not silently hand over user administration.
-const SEPARATE_GRANT_TREE_KEYS = Object.freeze(["sys_master_setup"]);
+// Retired keys are kept out of the tree. A leftover value is stripped and can
+// never grant access again.
+const RETIRED_TREE_KEYS = Object.freeze(["sys_owner_tables", "sys_master_setup", "sys_admin"]);
 const NORMAL_TREE_PERMISSION_KEYS = ALL_TREE_PERMISSION_KEYS.filter(
-  k => !OWNER_ONLY_TREE_KEYS.includes(k)
-);
-const BULK_ALL_TREE_KEYS = NORMAL_TREE_PERMISSION_KEYS.filter(
-  k => !SEPARATE_GRANT_TREE_KEYS.includes(k)
+  k => !RETIRED_TREE_KEYS.includes(k)
 );
 
 function formatAccessSummary(mods) {
   const arr = parseAllowedModules(mods);
-  const hasMasterSetup = arr.includes("sys_master_setup");
-  if (arr.includes("ALL")) return hasMasterSetup ? "ALL + Master Setup" : "ALL (Full Access)";
+  if (arr.includes("ALL")) return "ALL (Full Access)";
   const valid = arr.filter(k => NORMAL_TREE_PERMISSION_KEYS.includes(k));
-  const hasAllNormal = BULK_ALL_TREE_KEYS.every(k => valid.includes(k));
-  if (hasAllNormal) return hasMasterSetup ? "ALL + Master Setup" : "ALL (Full Access)";
+  const hasAllNormal = NORMAL_TREE_PERMISSION_KEYS.every(k => valid.includes(k));
+  if (hasAllNormal) return "ALL (Full Access)";
   return `${valid.length} permission${valid.length === 1 ? "" : "s"}`;
 }
 
@@ -115,21 +101,16 @@ function isPrimaryOwner() {
   return isOwnerUserRow(state.activeUser);
 }
 
-// The Owner always edits. A delegated ADMIN/BOSS needs the explicit Master
-// Setup permission, may not touch the Owner row, and may not change their own
-// tree (that would be self-promotion).
+// The Owner edits every tree. An EXECUTIVE edits every tree except the Owner
+// account. ADMIN/MANAGER/STAFF never open System Control.
 function canEditAccessTreeFor(targetRow) {
   if (isPrimaryOwner()) return true;
   if (isOwnerUserRow(targetRow)) return false;
-  if (targetRow && Number(targetRow.id) === Number(state.activeUser?.id)) return false;
   return canManageUserAccessTrees(state.activeUser);
 }
 
-// Mirrors verify_user_admin_pin_internal: an ADMIN can always read the users
-// list (read-only tree); a BOSS needs the explicit Master Setup permission.
+// Mirrors verify_user_admin_pin_internal: Owner and EXECUTIVE only.
 function canReadUserAdminList(activeUser) {
-  if (!activeUser) return false;
-  if (getUserRole(activeUser) === "ADMIN") return true;
   return canManageUserAccessTrees(activeUser);
 }
 
@@ -460,13 +441,13 @@ function getTableSchemas() {
     pos_users: {
       group: "2. Users, Branches & Dropdowns",
       label: "Staff PINs & Access Tree",
-      desc: "Manage Staff/Boss/Admin 6-digit PINs, Roles, Store Locks & Granular Module Access Control Tree.",
+      desc: "Manage Staff/Manager/Admin/Executive 6-digit PINs, Roles, Store Locks & Granular Module Access Control Tree.",
       pk: "id", pkType: "serial", orderBy: "id.asc",
       allowCreate: true, allowDelete: true,
       columns: [
         { key: "name",            label: "Staff / User Name",  type: "text",        upper: true, required: true, placeholder: "MARIA SANTOS", width: "w-44" },
         { key: "pin",             label: "New 6-Digit PIN",    type: "text",        required: false, placeholder: "6 digits (blank = keep)", width: "w-36" },
-        { key: "role",            label: "Role",               type: "select",      options: () => ["STAFF", "MANAGER", "BOSS", "ADMIN"], defaultVal: () => "STAFF", width: "w-32" },
+        { key: "role",            label: "Role",               type: "select",      options: () => ["STAFF", "MANAGER", "ADMIN", "EXECUTIVE"], defaultVal: () => "STAFF", width: "w-32" },
         { key: "branch",          label: "Assigned Branch",    type: "select",      options: branchAllOpts, defaultVal: () => "ALL", width: "w-36" },
         { key: "allowed_modules", label: "Access Control Tree",type: "access_tree", width: "w-44" },
         { key: "is_active",       label: "Active",             type: "boolean",     defaultVal: () => true, width: "w-20" }
@@ -593,7 +574,7 @@ function getTableSchemas() {
         { key: "title",      label: "Title",      type: "text",    required: true, width: "w-44" },
         { key: "subtitle",   label: "Subtitle",   type: "text",    width: "w-52" },
         { key: "url",        label: "URL / Path", type: "text",    width: "w-48" },
-        { key: "min_role",   label: "Min Role",   type: "select",  options: () => ["STAFF", "MANAGER", "BOSS", "ADMIN"], defaultVal: () => "STAFF", width: "w-28" },
+        { key: "min_role",   label: "Min Role",   type: "select",  options: () => ["STAFF", "MANAGER", "ADMIN", "EXECUTIVE"], defaultVal: () => "STAFF", width: "w-28" },
         { key: "sort_order", label: "Sort",       type: "number",  step: "1", defaultVal: () => 50, width: "w-20" },
         { key: "is_active",  label: "Active",     type: "boolean", defaultVal: () => true, width: "w-20" }
       ]
@@ -733,7 +714,7 @@ async function loadActiveTable(showToastMsg = false) {
         rows = secureLogs || await sbFetchAllPages(`${state.activeTableKey}?select=*&order=${cfg.orderBy}`, 20);
       } catch (err) {
         rows = [];
-        if (showToastMsg) toast("Access logs: " + (err.message || "Active ADMIN or BOSS PIN required"));
+        if (showToastMsg) toast("Access logs: " + (err.message || "Active ADMIN or EXECUTIVE PIN required"));
       }
     } else {
       rows = await sbFetchAllPages(buildScopedTableReadPath(state.activeTableKey, cfg), 20);
@@ -1100,11 +1081,9 @@ async function deleteSingleRow(pkStr) {
 function renderAccessControlTreeEditor(currentMods, options = {}) {
   const mods = parseAllowedModules(currentMods);
   const isAll = mods.includes("ALL");
-  // "ALL" covers every normal module except Master Setup. Master Setup is an
-  // explicit delegation of user administration, so it is granted separately.
-  // The retired Owner-only key has no checkbox and is never rendered.
+  // "ALL" covers every operational module. Retired System Control keys have no
+  // checkbox and are never rendered or granted.
   const activeSet = new Set(isAll ? BULK_ALL_TREE_KEYS : mods);
-  if (isAll && mods.includes("sys_master_setup")) activeSet.add("sys_master_setup");
   const canEditTree = Boolean(options.canEditTree);
   const allNormalChecked = BULK_ALL_TREE_KEYS.every(k => activeSet.has(k));
 
@@ -1113,8 +1092,8 @@ function renderAccessControlTreeEditor(currentMods, options = {}) {
       <div>
         <div class="text-xs font-extrabold text-indigo-950">🌳 Module &amp; Sub-Feature Access Control Tree</div>
         <p class="text-[11px] text-indigo-800">${canEditTree
-          ? "Check the modules and tabs this account can use. \"ALL (Full Access)\" covers every module except Master Setup; check Master Setup separately to let an ADMIN or BOSS manage other users and access trees. Owner-only System Control groups are not listed and cannot be granted."
-          : "Only the Owner or a delegated Master Setup account can change this tree. The permissions shown here are preserved exactly as they are."}</p>
+          ? "Check the modules and tabs this account can use. \"ALL (Full Access)\" covers every operational module. System Control is reserved for the Owner and EXECUTIVE accounts and is not granted from this tree."
+          : "Only the Owner or an EXECUTIVE can change this tree. The permissions shown here are preserved exactly as they are."}</p>
       </div>
       <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer select-none shadow-2xs ${canEditTree ? "" : "opacity-60 cursor-not-allowed"}">
         <input id="chkTreeAll" type="checkbox" ${allNormalChecked ? "checked" : ""} ${canEditTree ? "" : "disabled"} class="w-4 h-4 rounded border-white/40 text-emerald-900" />
@@ -1164,8 +1143,7 @@ function wireAccessTreeEvents() {
   };
 
   if (chkAll) chkAll.addEventListener("change", () => {
-    // ALL toggles every normal module, but deliberately leaves Master Setup
-    // alone: user administration is a separate, explicit grant.
+    // ALL toggles every operational module in the tree.
     itemChks
       .filter(ic => !ic.disabled && BULK_ALL_TREE_KEYS.includes(ic.dataset.treekey))
       .forEach(ic => { ic.checked = chkAll.checked; });
@@ -1197,14 +1175,10 @@ function readAccessTreeSelections() {
   const result = [...new Set([...preserved, ...checked])];
   const bulkChks = itemChks.filter(ic => BULK_ALL_TREE_KEYS.includes(ic.dataset.treekey));
   const allBulkChecked = bulkChks.length > 0 && bulkChks.every(ic => ic.checked);
-  const masterChecked = itemChks.some(ic => ic.dataset.treekey === "sys_master_setup" && ic.checked);
 
-  // "ALL" is the module wildcard. Master Setup is stored alongside it when
-  // checked so delegated user administration stays explicit and survives a
-  // later parser that treats ALL as modules-only.
-  if (allBulkChecked) {
-    return masterChecked ? ["ALL", "sys_master_setup"] : ["ALL"];
-  }
+  // "ALL" is the operational-module wildcard. System Control is role-based
+  // (Owner/EXECUTIVE only) and is never stored in the tree.
+  if (allBulkChecked) return ["ALL"];
   return result;
 }
 
@@ -1796,7 +1770,7 @@ async function unlockSystemControlForUser(user) {
   state.activeUser = user;
 
   if (!canAccessSystemControl()) {
-    $("roleGuardDesc").innerHTML = `Signed in as <strong>${esc(user.name)} (${esc(user.role)})</strong>. System Control is restricted to <strong>ADMIN</strong> accounts and users granted System Control access in the tree.`;
+    $("roleGuardDesc").innerHTML = `Signed in as <strong>${esc(user.name)} (${esc(user.role)})</strong>. System Control is restricted to the <strong>OWNER</strong> and <strong>EXECUTIVE</strong> accounts.`;
     $("authGuardOverlay").classList.add("hidden");
     $("roleGuardOverlay").classList.remove("hidden");
     return false;
@@ -1806,9 +1780,8 @@ async function unlockSystemControlForUser(user) {
   $("ownerScopeBadge")?.classList.toggle("hidden", !ownerFlag);
   $("btnBackupRestore")?.classList.toggle("hidden", !ownerFlag);
   if (!ownerFlag) {
-    // ADMINs and delegated Master Setup accounts can read the users list (the
-    // RPC filters the Owner row and other branches). Other master-setup roles
-    // land on a readable table.
+    // EXECUTIVE can read the users list; the RPC hides the Owner row and
+    // applies branch scoping. Everyone else never reaches this page.
     const visible = getVisibleTableSchemas();
     const canSeeUsers = canReadUserAdminList(user);
     const preferred = canSeeUsers ? "pos_users" : "pos_branches";

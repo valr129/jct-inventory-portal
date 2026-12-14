@@ -134,7 +134,7 @@ write path once `13_phase2_write_guard.sql` has run:
 | `app_update_sale_doc(p_pin, p_table, p_txn_ref, p_si, p_branch, p_payload jsonb)` | POS void (whole receipt or one SI) |
 | `app_delete_row(p_pin, p_table, p_pk)` | Delete one row |
 | `admin_restore_rows(p_admin_pin, p_table, p_rows jsonb)` | Backup restore (upsert by `id`) |
-| `list_access_logs(p_pin, p_limit int)` | Admin/Boss access-log read |
+| `list_access_logs(p_pin, p_limit int)` | Admin/Executive access-log read |
 
 The portal still calls the pre-Phase-2 names while the new SQL has not been
 applied, so a deploy can never outrun its database migration.
@@ -150,7 +150,7 @@ applied, so a deploy can never outrun its database migration.
 7. Paste the whole of [`supabase/16_owner_protection.sql`](supabase/16_owner_protection.sql) and **Run**
 8. Paste the whole of [`supabase/17_phase3b_read_guard.sql`](supabase/17_phase3b_read_guard.sql) and **Run**
 9. Paste the whole of [`supabase/18_system_control_scope.sql`](supabase/18_system_control_scope.sql) and **Run**
-10. Paste the whole of [`supabase/19_delegated_access_tree.sql`](supabase/19_delegated_access_tree.sql) and **Run**
+10. Paste the whole of [`supabase/19_executive_hierarchy.sql`](supabase/19_executive_hierarchy.sql) and **Run**
 11. Optional, if you use the PIN reset UI: [`supabase/10_pin_reset_requests.sql`](supabase/10_pin_reset_requests.sql)
 
 `15_fix_admin_save_user.sql` is kept only for older installs; **16 already
@@ -159,8 +159,8 @@ contains its enum fix**, so do not run 15 after 16.
 Existing installation? Run **12**, **13**, **14**, **16**, **17**, **18**, then
 **19** (in that order) after deploying the current portal build. All of them are
 safe to re-run. If you re-run **16** after **18**, run **18** again, then **19**,
-so the branch-scoped and delegated user-admin rules stay in force. If you re-run
-**18** after **19**, run **19** again.
+so the branch-scoped and hierarchy rules stay in force. If you re-run **18**
+after **19**, run **19** again.
 
 `01_…sql` only creates the enum/table and seeds the three starter accounts when
 `pos_users` is empty. `11_…sql` is the single source of truth for all RPCs: it
@@ -175,9 +175,10 @@ closes anon reads on the access log. `14_…sql` replaces the stored PIN with a
 operational tables and `pos_users`; dashboards now read through `app_read`,
 which requires a live PIN or session token. `18_…sql` adds branch-scoped user
 administration and makes System Control Groups 1 & 3 Owner-only by identity.
-`19_…sql` lets an ADMIN or BOSS with the explicit `sys_master_setup` permission
-manage other accounts' normal access trees, while the retired
-`sys_owner_tables` value stays inert.
+`19_…sql` installs the strict hierarchy: **Owner > EXECUTIVE > ADMIN > MANAGER >
+STAFF**. It renames the `BOSS` enum value to `EXECUTIVE`, makes System Control
+Owner/EXECUTIVE-only, hides the Owner row from everyone else, and retires
+`sys_owner_tables`, `sys_master_setup` and `sys_admin` as grant paths.
 
 ### One permanent ledger table (run once)
 
@@ -215,7 +216,7 @@ window.JCT_CONFIG = { YEAR: 2027 };
 - The `anon` key is safe to ship only as far as RLS/grants allow. After Phase 2
   the reference/config tables are read-only for `anon`, the operational tables
   accept no direct writes (writes need a PIN-checked RPC), and
-  `site_access_logs` is write-only for `anon` (reads need an Admin/Boss PIN).
+  `site_access_logs` is write-only for `anon` (reads need an Admin/Executive PIN).
   After Phase 3b the operational tables and `pos_users` accept no direct
   reads either; dashboards read through `app_read` with a live PIN or session
   token.
@@ -225,8 +226,8 @@ window.JCT_CONFIG = { YEAR: 2027 };
 
 | Role | PIN | Branch | Access |
 |------|-----|--------|--------|
-| ADMIN (Owner) | `202600` | ALL | Full access |
-| BOSS / Executive | `100100` | ALL | Full access |
+| ADMIN (Owner) | `202600` | ALL | Full access, Owner row hidden from others |
+| EXECUTIVE | `100100` | ALL | Full access, cannot see the Owner account |
 | SES MEGA Staff | `111111` | SES MEGA | Store-locked |
 
 Existing installations keep whatever PINs were set. Change these defaults in
@@ -247,7 +248,8 @@ System Control as soon as the site is live.
   through PIN-checked `SECURITY DEFINER` RPCs with a separate `|write` lockout
   scope. Direct `anon` INSERT/UPDATE/DELETE is revoked on those tables.
 - `site_access_logs` is append-only for `anon`; heartbeats go through
-  `ping_access_session`, and reads go through `list_access_logs` (Admin/Boss PIN).
+  `ping_access_session`, and reads go through `list_access_logs`
+  (Admin/Executive PIN).
 - Reference/config tables are read-only for `anon`; saves go through
   `admin_upsert_config_row_v2` / `admin_delete_config_row_v2`.
 - **Sessions (Phase 3a):** the PIN is exchanged once for a 64-character token via
@@ -259,14 +261,20 @@ System Control as soon as the site is live.
   exposes the seven operational tables. Column, filter and order names are
   validated against `pg_attribute`, values are quoted, and anon direct
   `SELECT` is revoked. `pos_users` is admin-RPC-only.
-- **System Control scope (18 + 19):** Owner identity is `id 1` or a name
-  containing `OWNER` — never a permission. Groups 1 & 3 are identity-only and
-  cannot be granted to anyone. Group 2 needs `sys_master_setup`, `ALL`, or the
-  `ADMIN` role. An ADMIN or BOSS with the explicit `sys_master_setup`
-  permission may also edit other accounts' normal access trees (never the
-  Owner row, never their own permissions, and never Groups 1 & 3). Branch-locked
-  admins only see and manage their own branch's rows; new accounts created by
-  accounts without tree-editing rights start with no module access.
+- **Executive hierarchy (18 + 19):** Owner identity is `id 1` or a name
+  containing `OWNER` — never a permission. The Owner sees and edits everything.
+  EXECUTIVE is the only other role that can open System Control; it sees Groups
+  1, 2 & 3 and can add/edit every table and access tree, but never the Owner
+  account row. ADMIN keeps the operational admin tools (live monitor, PIN-reset
+  queue, bulletins, access logs) but cannot open System Control or save/delete
+  users. ADMIN/MANAGER/STAFF module access comes only from `allowed_modules`.
+  `sys_owner_tables`, `sys_master_setup` and `sys_admin` are retired and stripped
+  from stored trees. Account lists are hierarchy-filtered: the Owner sees
+  everyone, EXECUTIVE sees everyone except the Owner, ADMIN sees
+  ADMIN/MANAGER/STAFF in its branch. The Home PIN-reset queue follows the same
+  rule: an ADMIN cannot see or reset an ADMIN/EXECUTIVE PIN, and an EXECUTIVE
+  cannot reset the Owner PIN. Branch-locked accounts only see and manage their
+  own branch's rows; new accounts start with the tree the creator assigns.
 - CSP is `'self'` except Google Fonts + Supabase + Apps Script;
   `'unsafe-eval'` is still required by the vendored Tailwind runtime.
 - Remaining hardening: config/reference tables are still anon-readable;

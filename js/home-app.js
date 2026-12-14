@@ -247,9 +247,9 @@ async function applySignedInUser(user, remember, isFallback = false, silentResto
     return;
   }
 
-  $("btnOpenMonitor").classList.toggle("hidden", !isAdminOrBoss(state.activeUser));
-  $("branchCheckinSection").classList.toggle("hidden", !isAdminOrBoss(state.activeUser));
-  $("btnOpenPostNotice").classList.toggle("hidden", !isAdminOrBoss(state.activeUser));
+  $("btnOpenMonitor").classList.toggle("hidden", !isAdminOrExecutive(state.activeUser));
+  $("branchCheckinSection").classList.toggle("hidden", !isAdminOrExecutive(state.activeUser));
+  $("btnOpenPostNotice").classList.toggle("hidden", !isAdminOrExecutive(state.activeUser));
   $("btnManageLinks").classList.toggle("hidden", !isAdminOnly(state.activeUser));
 
   renderAppLaunchers();
@@ -261,7 +261,7 @@ async function applySignedInUser(user, remember, isFallback = false, silentResto
     startHomeAccessSession();
   }
 
-  if (isAdminOrBoss(state.activeUser)) {
+  if (isAdminOrExecutive(state.activeUser)) {
     startAdminMonitorPolling();
     loadMonitorAndCheckinBoard(true);
   } else if (state.monitorPollTimer) {
@@ -860,7 +860,7 @@ async function refreshEverything(forceRefresh = false) {
       loadStandaloneLogistics(forceRefresh),
       window.JCTPinReset ? window.JCTPinReset.loadPendingForAdmin(state.activeUser) : Promise.resolve()
     ]);
-    if (isAdminOrBoss(state.activeUser)) await loadMonitorAndCheckinBoard(true);
+    if (isAdminOrExecutive(state.activeUser)) await loadMonitorAndCheckinBoard(true);
 
     persistHomeSessionCache();
     renderHeroPulseKpis();
@@ -1234,8 +1234,8 @@ function renderAppLaunchers() {
   const apps = state.portalLinks.filter(l => {
     if (String(l.category || "").toUpperCase() !== "APP") return false;
     if (!hasModuleAccess(state.activeUser, l.slug, MODULE_TREE_PREFIXES)) return false;
-    // The stored min_role for System Control is ADMIN, but the access tree
-    // can grant it to another role via sys_master_setup. Match the page gate.
+    // System Control is role-gated: Owner and EXECUTIVE only. A stored
+    // min_role of ADMIN must not let a plain ADMIN through.
     if (l.slug === "app_sys_control") return canAccessSystemControlUser(state.activeUser);
     return hasMinRole(state.activeUser, l.min_role);
   });
@@ -1327,7 +1327,7 @@ function openImageLightbox(url, title) {
 
 function renderAnnouncements() {
   const locked = getLockedUserBranch(state.activeUser);
-  const canManage = isAdminOrBoss(state.activeUser) && state.hasNoticesTable;
+  const canManage = isAdminOrExecutive(state.activeUser) && state.hasNoticesTable;
   // Exclude internal PIN Reset Requests from public Store Bulletin board
   const visible = state.announcements.filter(a => {
     if (isPinResetAnnouncement(a)) return false;
@@ -1456,7 +1456,7 @@ function renderNoticeAttachmentPreview() {
 }
 
 function openNoticeModal(noticeObj = null) {
-  if (!isAdminOrBoss(state.activeUser)) return;
+  if (!isAdminOrExecutive(state.activeUser)) return;
   $("inNoticeBranch").innerHTML = `<option value="ALL">All Branches</option>` +
     state.branches.map(b => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join("");
 
@@ -1549,7 +1549,7 @@ async function saveAnnouncement() {
 }
 
 async function archiveAnnouncement(id) {
-  if (!isAdminOrBoss(state.activeUser) || !id) return;
+  if (!isAdminOrExecutive(state.activeUser) || !id) return;
   try {
     await sbUpsertConfigRow(state.activeUser?.pin || "", "pos_announcements", String(id), { is_active: false });
     state.announcements = state.announcements.filter(a => String(a.id) !== String(id));
@@ -1681,7 +1681,7 @@ function renderQuickStockResults() {
 }
 
 // =========================================================================
-// ADMIN / BOSS LIVE VIEWERS & ACCESS LOGSHEET MONITOR
+// ADMIN / EXECUTIVE LIVE VIEWERS & ACCESS LOGSHEET MONITOR
 // =========================================================================
 function isSessionOnline(log) {
   if (!log || String(log.status || "").toUpperCase() !== "ONLINE") return false;
@@ -1690,7 +1690,7 @@ function isSessionOnline(log) {
 }
 
 async function loadMonitorAndCheckinBoard(silent = false) {
-  if (!isAdminOrBoss(state.activeUser)) return;
+  if (!isAdminOrExecutive(state.activeUser)) return;
   if (!silent) $("logsSpinIcon")?.classList.add("spin");
   try {
     const secureLogs = await sbListAccessLogs(2000);
@@ -1705,7 +1705,7 @@ async function loadMonitorAndCheckinBoard(silent = false) {
 }
 
 function renderBranchCheckinBoard() {
-  if (!isAdminOrBoss(state.activeUser)) return;
+  if (!isAdminOrExecutive(state.activeUser)) return;
   const today = getManilaTodayStr();
   const onlineTotal = state.accessLogs.filter(isSessionOnline).length;
   $("monitorBtnLabel").textContent = `${onlineTotal} Viewing Now • Logs`;
@@ -1800,7 +1800,7 @@ function renderMonitorModal() {
     return `<tr class="hover:bg-slate-50">
       <td class="p-2.5 font-mono text-slate-600">${esc(formatManilaDate(l.time_in))}</td>
       <td class="p-2.5 font-bold text-slate-900">${esc(l.viewer_name)}</td>
-      <td class="p-2.5"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${(l.role === "ADMIN" || l.role === "BOSS") ? "bg-indigo-50 text-indigo-700" : "bg-slate-100 text-slate-600"}">${esc(l.role)}</span></td>
+      <td class="p-2.5"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${(l.role === "ADMIN" || l.role === "EXECUTIVE") ? "bg-indigo-50 text-indigo-700" : "bg-slate-100 text-slate-600"}">${esc(l.role)}</span></td>
       <td class="p-2.5 font-semibold text-slate-700">${esc(l.branch)}</td>
       <td class="p-2.5 font-medium text-teal-800">${esc(l.page_name)}</td>
       <td class="p-2.5 text-slate-500">${esc(l.device_type)}</td>
@@ -1814,12 +1814,12 @@ function renderMonitorModal() {
 function startAdminMonitorPolling() {
   if (state.monitorPollTimer) clearInterval(state.monitorPollTimer);
   state.monitorPollTimer = setInterval(() => {
-    if (document.visibilityState === "visible" && isAdminOrBoss(state.activeUser)) loadMonitorAndCheckinBoard(true);
+    if (document.visibilityState === "visible" && isAdminOrExecutive(state.activeUser)) loadMonitorAndCheckinBoard(true);
   }, 30000);
 }
 
 function exportLogsCsv() {
-  if (!isAdminOrBoss(state.activeUser)) return;
+  if (!isAdminOrExecutive(state.activeUser)) return;
   const rows = getFilteredLogs();
   if (!rows.length) { toast("No log rows to export."); return; }
   const csvCell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
@@ -1947,7 +1947,7 @@ function initHomeApp() {
   $("btnCloseInspectModal").addEventListener("click", () => $("transferInspectModal").classList.add("hidden"));
 
   $("btnOpenMonitor").addEventListener("click", () => {
-    if (!isAdminOrBoss(state.activeUser)) return;
+    if (!isAdminOrExecutive(state.activeUser)) return;
     if (!state.logFilterDate) { state.logFilterDate = getManilaTodayStr(); $("fLogDate").value = state.logFilterDate; }
     $("monitorModal").classList.remove("hidden");
     loadMonitorAndCheckinBoard(false);
