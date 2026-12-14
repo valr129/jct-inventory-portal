@@ -59,6 +59,9 @@ const RETIRED_TREE_KEYS = Object.freeze(["sys_owner_tables", "sys_master_setup",
 const NORMAL_TREE_PERMISSION_KEYS = ALL_TREE_PERMISSION_KEYS.filter(
   k => !RETIRED_TREE_KEYS.includes(k)
 );
+// "ALL" now covers every normal module; the retired keys are no longer part of
+// the tree, so the bulk toggle uses the same list.
+const BULK_ALL_TREE_KEYS = NORMAL_TREE_PERMISSION_KEYS;
 
 function formatAccessSummary(mods) {
   const arr = parseAllowedModules(mods);
