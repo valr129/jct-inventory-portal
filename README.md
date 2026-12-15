@@ -151,16 +151,20 @@ applied, so a deploy can never outrun its database migration.
 8. Paste the whole of [`supabase/17_phase3b_read_guard.sql`](supabase/17_phase3b_read_guard.sql) and **Run**
 9. Paste the whole of [`supabase/18_system_control_scope.sql`](supabase/18_system_control_scope.sql) and **Run**
 10. Paste the whole of [`supabase/19_executive_hierarchy.sql`](supabase/19_executive_hierarchy.sql) and **Run**
-11. Optional, if you use the PIN reset UI: [`supabase/10_pin_reset_requests.sql`](supabase/10_pin_reset_requests.sql)
+11. Paste the whole of [`supabase/20_security_hardening.sql`](supabase/20_security_hardening.sql) and **Run**
+12. Paste the whole of [`supabase/21_branch_scope.sql`](supabase/21_branch_scope.sql) and **Run**
+13. Paste the whole of [`supabase/22_home_content_delegation.sql`](supabase/22_home_content_delegation.sql) and **Run**
+14. Optional, if you use the PIN reset UI: [`supabase/10_pin_reset_requests.sql`](supabase/10_pin_reset_requests.sql)
 
 `15_fix_admin_save_user.sql` is kept only for older installs; **16 already
 contains its enum fix**, so do not run 15 after 16.
 
 Existing installation? Run **12**, **13**, **14**, **16**, **17**, **18**, then
-**19** (in that order) after deploying the current portal build. All of them are
-safe to re-run. If you re-run **16** after **18**, run **18** again, then **19**,
-so the branch-scoped and hierarchy rules stay in force. If you re-run **18**
-after **19**, run **19** again.
+**19**, **20**, **21**, **22** (in that order) after deploying the current
+portal build. All of them are safe to re-run. If you re-run **16** after **18**,
+run **18** again, then **19**, **20**, **21**, **22**, so the branch-scoped and
+hierarchy rules stay in force. If you re-run **18** after **19**, run **19**,
+**20**, **21**, **22** again.
 
 `01_…sql` only creates the enum/table and seeds the three starter accounts when
 `pos_users` is empty. `11_…sql` is the single source of truth for all RPCs: it

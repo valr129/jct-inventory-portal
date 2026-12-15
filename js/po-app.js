@@ -1093,6 +1093,18 @@ async function initPoModule() {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && state.accessSessionId) sendPoHeartbeat(); });
 
   $("btnSignOut").addEventListener("click", handleSignOutToHome);
+
+  // po_view is the gate for the PO list; po_create / po_receive imply it, so
+  // this only blocks an account with no Purchase Order permission at all.
+  if (!canViewPo(state.activeUser)) {
+    $("poFilterSection")?.classList.add("hidden");
+    $("poWorkspace")?.classList.add("hidden");
+    $("poNoAccessNotice")?.classList.remove("hidden");
+    $("btnSyncAll")?.classList.add("hidden");
+    $("syncText").textContent = "No Purchase Order access";
+    return;
+  }
+
   $("btnSyncAll").addEventListener("click", () => syncAllData(true));
   $("btnCopySummary").addEventListener("click", copySummary);
   $("btnExportCsv").addEventListener("click", exportCsv);

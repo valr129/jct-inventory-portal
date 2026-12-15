@@ -249,8 +249,8 @@ async function applySignedInUser(user, remember, isFallback = false, silentResto
 
   $("btnOpenMonitor").classList.toggle("hidden", !isAdminOrExecutive(state.activeUser));
   $("branchCheckinSection").classList.toggle("hidden", !isAdminOrExecutive(state.activeUser));
-  $("btnOpenPostNotice").classList.toggle("hidden", !isAdminOrExecutive(state.activeUser));
-  $("btnManageLinks").classList.toggle("hidden", !isAdminOnly(state.activeUser));
+  $("btnOpenPostNotice").classList.toggle("hidden", !canManageBulletins(state.activeUser));
+  $("btnManageLinks").classList.toggle("hidden", !canManagePortalLinks(state.activeUser));
 
   renderAppLaunchers();
   renderAnnouncements();
@@ -1291,7 +1291,7 @@ function renderAppLaunchers() {
         </div>
       </div>
       <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-indigo-600">
-        <span>${isAdminOnly(state.activeUser) ? "Click to configure URL" : "Ask Admin to link URL"}</span>
+        <span>${canManagePortalLinks(state.activeUser) ? "Click to configure URL" : "Ask Admin to link URL"}</span>
         <i data-lucide="settings" class="w-3.5 h-3.5"></i>
       </div>
     </button>`;
@@ -1299,7 +1299,7 @@ function renderAppLaunchers() {
 
   $("appLauncherGrid").querySelectorAll(".unlinked-app-btn").forEach(btn => {
     btn.addEventListener("click", () => {
-      if (isAdminOnly(state.activeUser)) openManageLinksModal();
+      if (canManagePortalLinks(state.activeUser)) openManageLinksModal();
       else toast("Module URL not linked yet.");
     });
   });
@@ -1327,7 +1327,7 @@ function openImageLightbox(url, title) {
 
 function renderAnnouncements() {
   const locked = getLockedUserBranch(state.activeUser);
-  const canManage = isAdminOrExecutive(state.activeUser) && state.hasNoticesTable;
+  const canManage = canManageBulletins(state.activeUser) && state.hasNoticesTable;
   // Exclude internal PIN Reset Requests from public Store Bulletin board
   const visible = state.announcements.filter(a => {
     if (isPinResetAnnouncement(a)) return false;
@@ -1456,7 +1456,7 @@ function renderNoticeAttachmentPreview() {
 }
 
 function openNoticeModal(noticeObj = null) {
-  if (!isAdminOrExecutive(state.activeUser)) return;
+  if (!canManageBulletins(state.activeUser)) return;
   $("inNoticeBranch").innerHTML = `<option value="ALL">All Branches</option>` +
     state.branches.map(b => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join("");
 
@@ -1492,6 +1492,7 @@ function openNoticeModal(noticeObj = null) {
 
 // Phase 1 Hardened: writes to pos_announcements go through PIN-verified RPC
 async function saveAnnouncement() {
+  if (!canManageBulletins(state.activeUser)) return;
   const title = $("inNoticeTitle").value.trim();
   const message = $("inNoticeMsg").value.trim();
   const priority = $("inNoticePriority").value;
@@ -1549,7 +1550,7 @@ async function saveAnnouncement() {
 }
 
 async function archiveAnnouncement(id) {
-  if (!isAdminOrExecutive(state.activeUser) || !id) return;
+  if (!canManageBulletins(state.activeUser) || !id) return;
   try {
     await sbUpsertConfigRow(state.activeUser?.pin || "", "pos_announcements", String(id), { is_active: false });
     state.announcements = state.announcements.filter(a => String(a.id) !== String(id));
@@ -1840,7 +1841,7 @@ function exportLogsCsv() {
 }
 
 function openManageLinksModal() {
-  if (!isAdminOnly(state.activeUser)) return;
+  if (!canManagePortalLinks(state.activeUser)) return;
   $("linksEditorBody").innerHTML = state.portalLinks.map(l => `
     <div class="rounded-xl border border-slate-200 p-3 bg-slate-50/70 space-y-2">
       <div class="flex items-center justify-between gap-2">
@@ -1857,7 +1858,7 @@ function openManageLinksModal() {
 
 // Phase 1 Hardened: saves portal links via PIN-verified RPC preserving full metadata
 async function saveAllPortalLinks() {
-  if (!isAdminOnly(state.activeUser)) return;
+  if (!canManagePortalLinks(state.activeUser)) return;
   const inputs = [...$("linksEditorBody").querySelectorAll(".link-url-inp")];
   const btn = $("btnSaveAllLinks");
   btn.disabled = true; btn.textContent = "Saving...";

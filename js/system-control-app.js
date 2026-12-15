@@ -49,6 +49,14 @@ const ACCESS_TREE_MODULES = [
       { key: "pos_eod",         label: "EOD Summary & Z-Reading" },
       { key: "pos_void",        label: "Void / Delete POS Entries" }
     ]
+  },
+  {
+    id: "mod_home",
+    label: "5. Home Dashboard",
+    items: [
+      { key: "home_bulletins", label: "Store Bulletins (Post / Edit / Archive)" },
+      { key: "home_links",     label: "Portal Links Editor" }
+    ]
   }
 ];
 
@@ -1087,6 +1095,11 @@ function renderAccessControlTreeEditor(currentMods, options = {}) {
   // "ALL" covers every operational module. Retired System Control keys have no
   // checkbox and are never rendered or granted.
   const activeSet = new Set(isAll ? BULK_ALL_TREE_KEYS : mods);
+  // po_create / po_receive imply po_view, so the tree always shows it ticked
+  // whenever the account can raise or receive a PO.
+  PO_VIEW_IMPLIED_BY.forEach(k => {
+    if (activeSet.has(k)) activeSet.add("po_view");
+  });
   const canEditTree = Boolean(options.canEditTree);
   const allNormalChecked = BULK_ALL_TREE_KEYS.every(k => activeSet.has(k));
 
@@ -1164,7 +1177,14 @@ function wireAccessTreeEvents() {
   });
 
   itemChks.forEach(ic => {
-    ic.addEventListener("change", syncParentStates);
+    ic.addEventListener("change", () => {
+      // Granting create or receive must also grant the list they act on.
+      if (PO_VIEW_IMPLIED_BY.includes(ic.dataset.treekey) && ic.checked) {
+        const viewChk = itemChks.find(x => x.dataset.treekey === "po_view");
+        if (viewChk && !viewChk.disabled) viewChk.checked = true;
+      }
+      syncParentStates();
+    });
   });
 }
 
@@ -1176,6 +1196,10 @@ function readAccessTreeSelections() {
   const preserved = itemChks.filter(ic => ic.disabled && ic.checked).map(ic => ic.dataset.treekey);
   const checked = editable.filter(ic => ic.checked).map(ic => ic.dataset.treekey);
   const result = [...new Set([...preserved, ...checked])];
+  // po_view is never stored alone when the account can create or receive.
+  PO_VIEW_IMPLIED_BY.forEach(k => {
+    if (result.includes(k) && !result.includes("po_view")) result.push("po_view");
+  });
   const bulkChks = itemChks.filter(ic => BULK_ALL_TREE_KEYS.includes(ic.dataset.treekey));
   const allBulkChecked = bulkChks.length > 0 && bulkChks.every(ic => ic.checked);
 

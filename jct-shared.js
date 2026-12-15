@@ -321,6 +321,39 @@ function hasPermission(activeUser, permKey) {
   return mods.includes(permKey);
 }
 
+// Purchase Order: po_view is the gate, and po_create / po_receive imply it.
+// A buyer or receiver who can raise or receive a PO must be able to see the
+// PO list they work from, so the two rights can never exist without po_view.
+const PO_VIEW_IMPLIED_BY = Object.freeze(["po_create", "po_receive"]);
+
+function normalizeModuleList(raw) {
+  const mods = parseAllowedModules(raw);
+  if (mods.includes("ALL")) return ["ALL"];
+  const set = new Set(mods);
+  PO_VIEW_IMPLIED_BY.forEach(k => {
+    if (set.has(k)) set.add("po_view");
+  });
+  return Array.from(set);
+}
+
+function canViewPo(activeUser) {
+  if (!activeUser) return false;
+  if (isOwnerOrExecutive(activeUser)) return true;
+  const mods = normalizeModuleList(activeUser.allowed_modules);
+  return mods.includes("ALL") || mods.includes("po_view");
+}
+
+// Home page content tools. These two are grantable from the access tree so an
+// ADMIN can delegate them to a MANAGER without handing over an admin account.
+// The monitor, branch check-in and PIN-reset queue stay role-gated.
+function canManageBulletins(activeUser) {
+  return isAdminOrExecutive(activeUser) || hasPermission(activeUser, "home_bulletins");
+}
+
+function canManagePortalLinks(activeUser) {
+  return isAdminOnly(activeUser) || hasPermission(activeUser, "home_links");
+}
+
 // Mirrors the System Control page gate so the launcher and page agree.
 // Only the Owner and EXECUTIVE accounts can open System Control. A module
 // grant, ALL, sys_master_setup or the ADMIN role never opens it.
@@ -538,7 +571,25 @@ async function sbFetchAllPages(queryPath, maxPages = 50) {
 // One permanent ledger table for all years. Reports split by the Year filter.
 window.jctYearReady = Promise.resolve(window.JCT_DSR_TABLE);
 
+// Home page content that an access-tree grant may write. Both tables are
+// still writable by ADMIN/EXECUTIVE through the same RPC, so nothing changes
+// for them.
+const HOME_CONTENT_TABLES = Object.freeze(["pos_announcements", "pos_portal_links"]);
+
 async function sbUpsertConfigRow(adminPin, tableName, pkValue, payload) {
+  const tbl = String(tableName || "").toLowerCase();
+  if (HOME_CONTENT_TABLES.includes(tbl)) {
+    const home = await sbTryRpc("app_save_home_content", {
+      p_secret: adminPin || "",
+      p_table: tbl,
+      p_pk: pkValue ? String(pkValue) : "",
+      p_payload: payload || {}
+    });
+    if (home.supported) {
+      const data = assertRpcOk(home.data);
+      return (data && Object.prototype.hasOwnProperty.call(data, "id")) ? data.id : data;
+    }
+  }
   return sbAdminRpc("admin_upsert_config_row", "id", {
     p_admin_pin: adminPin || "",
     p_table_name: tableName,
@@ -637,7 +688,7 @@ async function sbAdminSaveUser(pin, id, name, newPin, role, branch, isActive, al
     p_role: role,
     p_branch: branch,
     p_is_active: Boolean(isActive),
-    p_allowed_modules: allowedModules || ["ALL"]
+    p_allowed_modules: normalizeModuleList(allowedModules || ["ALL"])
   };
   const savedId = await sbAdminRpc("admin_save_user", "id", body);
   return Number(savedId) || 0;
