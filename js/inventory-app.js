@@ -79,8 +79,11 @@ const state = {
 const getBranchNames = () => state.branches.map(b => (typeof b === "string" ? b : b.name)).filter(Boolean);
 
 function isTabAllowed(tabName) {
+  // Default-deny: a tab that is not listed in TAB_PERM_MAP stays hidden. That
+  // way a new tab added to the HTML is never exposed to every account until
+  // someone deliberately grants it.
   const req = TAB_PERM_MAP[tabName];
-  if (!req) return true;
+  if (!req) return false;
   return req.some(k => hasPermission(state.activeUser, k));
 }
 
