@@ -1159,9 +1159,12 @@ async function load2026DeliveryCatalog(forceSheetRefresh = false) {
   };
 
   try {
-    const { data } = await supabaseRestFetch("pos_item_master?select=*&is_active=eq.true&order=exact_item_code.asc&limit=2000");
-    if (Array.isArray(data)) {
-      data.forEach(m => {
+    // Read through app_read (23_*.sql). The item master's direct PostgREST
+    // SELECT is revoked, so the SKU list including default_cost is no longer
+    // fetchable with the publishable key alone.
+    const masterRows = await sbFetchAllPages("pos_item_master?select=*&is_active=eq.true&order=exact_item_code.asc&limit=2000", 3);
+    if (Array.isArray(masterRows)) {
+      masterRows.forEach(m => {
         const code = String(m.exact_item_code || "").trim().toUpperCase();
         if (!code) return;
         skuMap[code] = {

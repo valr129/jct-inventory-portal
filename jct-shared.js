@@ -439,7 +439,7 @@ async function sbFetch(path, options = {}) {
 // matching SQL build has not been applied, the helper falls back to the
 // legacy PostgREST path so a portal deploy can never outrun its migration.
 // =========================================================================
-const READ_GUARDED_TABLES = ["dsr", "stock_transfers", "physical_counts", "defective_units", "purchase_orders", "deliveries_received", "eod_reports"];
+const READ_GUARDED_TABLES = ["dsr", "stock_transfers", "physical_counts", "defective_units", "purchase_orders", "deliveries_received", "eod_reports", "pos_item_master"];
 
 function getReadGuardTables() {
   const set = new Set(READ_GUARDED_TABLES);
@@ -561,7 +561,15 @@ async function sbFetchAllPages(queryPath, maxPages = 50) {
     try { return await sbFetchAllPagesLegacy(queryPath, maxPages); } catch (_) { return []; }
   }
 
-  const guarded = await sbReadGuardedPages(spec, maxPages);
+  let guarded = null;
+  try {
+    guarded = await sbReadGuardedPages(spec, maxPages);
+  } catch (err) {
+    // A database build whose app_read predates this table (23_*.sql not run
+    // yet). Keep the legacy read so deploy still cannot outrun migration.
+    if (!/not readable through this endpoint/i.test(String(err && err.message || ""))) throw err;
+    guarded = null;
+  }
   if (guarded !== null) return guarded;
 
   // 17_*.sql not installed yet: keep the exact legacy behaviour.
