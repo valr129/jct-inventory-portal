@@ -433,7 +433,7 @@ function lookupSoldTransactionForReturn() {
     $("retMultiItemList").innerHTML = candidates.map((c, idx) => `
       <button type="button" data-retidx="${idx}" class="ret-pick-item w-full p-2 rounded-lg border border-slate-200 hover:border-rose-400 hover:bg-rose-50/50 text-left flex items-center justify-between gap-2 cursor-pointer">
         <div class="min-w-0">
-          <div class="font-mono font-extrabold text-indigo-700 truncate">${esc(c.model)}${c.imei ? ` • ${c.imei}` : ""}</div>
+          <div class="font-mono font-extrabold text-indigo-700 truncate">${esc(c.model)}${c.imei ? ` • ${esc(c.imei)}` : ""}</div>
           <div class="text-[10px] text-slate-500">${esc(c.date)} • ${esc(c.branch)} • Cust: ${esc(c.customer || "Walk-in")}</div>
         </div>
         <span class="text-xs font-extrabold text-slate-900 shrink-0">${fmtPhp(getLineNetContractPrice(c))}</span>
