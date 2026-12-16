@@ -124,6 +124,9 @@
       <button type="button" data-tab="reorder" class="inv-tab flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
         🛒 Reorder Suggestions
       </button>
+      <button type="button" data-tab="items" class="inv-tab flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
+        🗂️ Batch Item Upload
+      </button>
     </nav>
 
     <!-- NO INVENTORY PERMISSIONS NOTICE -->
@@ -693,6 +696,63 @@
           <h3 class="text-sm font-extrabold text-slate-900 mt-2">No Reorder Needed</h3>
           <p class="text-xs text-slate-500">All active SKUs are above their reorder points.</p>
         </div>
+      </section>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 8: BATCH ITEM MASTER UPLOAD (EXCEL)                                -->
+    <!-- ===================================================================== -->
+    <div id="tab-items" class="inv-panel hidden space-y-4">
+      <section class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Batch Upload New Items</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              Excel columns: <strong>EXACT_ITEM_CODE</strong>, MODEL_DESCRIPTION, BRAND, TRACK_TYPE, SRP, COST, ACTIVE.
+              New codes are added; an existing code updates that row.
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnDownloadItemTemplate" type="button" class="shrink-0 px-3 py-2 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-extrabold cursor-pointer">
+              ⬇️ Template
+            </button>
+            <input id="itemExcelFile" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+            <button id="btnPickItemExcel" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-extrabold cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>Choose Excel</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-[11px] text-slate-600 space-y-1">
+          <div id="itemFileName" class="font-bold text-slate-700">No file attached yet</div>
+          <div class="text-slate-500">TRACK_TYPE accepts SERIALIZED, NON-SERIALIZED or CARE_PLUS (blank = NON-SERIALIZED). Max 500 rows, 5 MB.</div>
+        </div>
+
+        <div id="itemPreviewCard" class="hidden rounded-xl border border-slate-200 overflow-hidden">
+          <div id="itemPreviewSummary" class="px-3 py-2 bg-indigo-50 text-[11px] font-bold text-indigo-800"></div>
+          <div class="max-h-72 overflow-auto">
+            <table class="w-full text-[11px]">
+              <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                <tr>
+                  <th class="text-left p-1.5 font-bold">Code</th>
+                  <th class="text-left p-1.5 font-bold">Description</th>
+                  <th class="text-left p-1.5 font-bold">Brand</th>
+                  <th class="text-left p-1.5 font-bold">Track</th>
+                  <th class="text-right p-1.5 font-bold">SRP</th>
+                  <th class="text-right p-1.5 font-bold">Cost</th>
+                </tr>
+              </thead>
+              <tbody id="tItemPreview"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="itemUploadErrors" class="hidden rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] text-rose-800 space-y-1"></div>
+
+        <button id="btnSaveItemBatch" type="button" disabled class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 disabled:bg-slate-300 hover:bg-indigo-500 text-white text-xs sm:text-sm font-extrabold cursor-pointer disabled:cursor-not-allowed transition">
+          Upload to Item Master
+        </button>
       </section>
     </div>
 

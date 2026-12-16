@@ -26,7 +26,8 @@ const ACCESS_TREE_MODULES = [
       { key: "inv_pcount",           label: "P.Count (Excel Upload)" },
       { key: "inv_compare",          label: "P.Count vs. SOH Reconciliation" },
       { key: "inv_age",              label: "Age Tracker (FIFO & Near 6-Mo)" },
-      { key: "inv_defective",        label: "Defective / RMA Units" }
+      { key: "inv_defective",        label: "Defective / RMA Units" },
+      { key: "inv_item_upload",      label: "Batch Upload New Items (Excel)" }
     ]
   },
   {

@@ -123,6 +123,7 @@ URL like `/rest/v1/rpc/verify_staff_pin` is PostgREST, not part of the name):
 | `admin_list_pin_reset_requests_v2(p_admin_pin, p_status)` | Admin reset queue |
 | `admin_resolve_pin_reset_request_v2(…)` | Approve / cancel a reset request |
 | `app_save_home_content(p_secret, p_table, p_pk, p_payload)` | Store Bulletins / Portal Links for ADMIN, EXECUTIVE and `home_bulletins` / `home_links` grantees (22) |
+| `app_bulk_upsert_item_master(p_secret, p_rows jsonb)` | Inventory → Batch Item Upload: validated Excel batch into `pos_item_master`, ADMIN/EXECUTIVE or `inv_item_upload` (24) |
 
 Phase 2 operational writes (18/13) — all require an active PIN and are the only
 write path once `13_phase2_write_guard.sql` has run:
@@ -156,17 +157,18 @@ applied, so a deploy can never outrun its database migration.
 12. Paste the whole of [`supabase/21_branch_scope.sql`](supabase/21_branch_scope.sql) and **Run**
 13. Paste the whole of [`supabase/22_home_content_delegation.sql`](supabase/22_home_content_delegation.sql) and **Run**
 14. Paste the whole of [`supabase/23_read_permission_gate.sql`](supabase/23_read_permission_gate.sql) and **Run**
-15. Optional, if you use the PIN reset UI: [`supabase/10_pin_reset_requests.sql`](supabase/10_pin_reset_requests.sql)
+15. Paste the whole of [`supabase/24_item_master_bulk_upload.sql`](supabase/24_item_master_bulk_upload.sql) and **Run**
+16. Optional, if you use the PIN reset UI: [`supabase/10_pin_reset_requests.sql`](supabase/10_pin_reset_requests.sql)
 
 `15_fix_admin_save_user.sql` is kept only for older installs; **16 already
 contains its enum fix**, so do not run 15 after 16.
 
 Existing installation? Run **12**, **13**, **14**, **16**, **17**, **18**, then
-**19**, **20**, **21**, **22**, **23** (in that order) after deploying the current
+**19**, **20**, **21**, **22**, **23**, **24** (in that order) after deploying the current
 portal build. All of them are safe to re-run. If you re-run **16** after **18**,
-run **18** again, then **19**, **20**, **21**, **22**, **23**, so the branch-scoped and
+run **18** again, then **19**, **20**, **21**, **22**, **23**, **24**, so the branch-scoped and
 hierarchy rules stay in force. If you re-run **18** after **19**, run **19**,
-**20**, **21**, **22**, **23** again.
+**20**, **21**, **22**, **23**, **24** again.
 
 `01_…sql` only creates the enum/table and seeds the three starter accounts when
 `pos_users` is empty. `11_…sql` is the single source of truth for all RPCs: it

@@ -12,7 +12,8 @@ const TAB_PERM_MAP = {
   compare:   ["inv_compare"],
   age:       ["inv_age"],
   defective: ["inv_defective"],
-  reorder:   ["inv_soh"]
+  reorder:   ["inv_soh"],
+  items:     ["inv_item_upload"]
 };
 
 const FALLBACK_BRANCHES = [
@@ -73,9 +74,11 @@ const state = {
   reorderLeadTime: 7,
   reorderSafetyDays: 3,
   reorderLookbackDays: 30,
-  reorderSuggestions: []
+  reorderSuggestions: [],
+  pendingItemRows: [],
+  pendingItemErrors: [],
+  pendingItemFileName: ""
 };
-
 const getBranchNames = () => state.branches.map(b => (typeof b === "string" ? b : b.name)).filter(Boolean);
 
 function isTabAllowed(tabName) {
@@ -1511,6 +1514,271 @@ function renderPCountsTab() {
 }
 
 // =========================================================================
+// TAB 8: BATCH ITEM MASTER UPLOAD (EXCEL)
+// =========================================================================
+const ITEM_TRACK_TYPES = ["SERIALIZED", "NON-SERIALIZED", "CARE_PLUS"];
+const ITEM_UPLOAD_MAX_ROWS = 500;
+
+function parseItemMoney(val) {
+  const txt = String(val ?? "").replace(/[₱,\s]/g, "");
+  if (!txt) return 0;
+  const num = Number(txt);
+  if (!Number.isFinite(num) || num < 0) return NaN;
+  return round2(num);
+}
+
+function parseItemActive(val) {
+  const txt = String(val ?? "").trim().toUpperCase();
+  if (!txt) return true;
+  if (["FALSE", "NO", "0", "N", "INACTIVE"].includes(txt)) return false;
+  if (["TRUE", "YES", "1", "Y", "ACTIVE"].includes(txt)) return true;
+  return null;
+}
+
+// Pure validator: takes raw cells, returns clean rows + per-line errors.
+// Never throws, so it can be unit-tested without a browser.
+function normalizeItemUploadRows(rawRows) {
+  const byCode = new Map();
+  const errors = [];
+  let duplicates = 0;
+
+  (Array.isArray(rawRows) ? rawRows : []).forEach((raw, idx) => {
+    const line = idx + 2; // the header is line 1
+    const code = sanitizeExcelCell(raw && raw.code).toUpperCase();
+    if (!code) return; // blank line
+    if (code.length > 64) {
+      errors.push(`Line ${line}: item code is longer than 64 characters.`);
+      return;
+    }
+    if (/[\u0000-\u001f]/.test(code)) {
+      errors.push(`Line ${line}: item code contains control characters.`);
+      return;
+    }
+
+    const desc = sanitizeExcelCell(raw.desc).toUpperCase() || code;
+    const brand = sanitizeExcelCell(raw.brand).toUpperCase() || "SAMSUNG ACCS";
+    let track = sanitizeExcelCell(raw.track).toUpperCase().replace(/\s+/g, "-");
+    if (!track) track = "NON-SERIALIZED";
+    if (track === "NONSERIALIZED" || track === "NON-SERIAL") track = "NON-SERIALIZED";
+    if (track === "CARE-PLUS" || track === "CARE+") track = "CARE_PLUS";
+    if (!ITEM_TRACK_TYPES.includes(track)) {
+      errors.push(`Line ${line}: TRACK_TYPE "${track}" must be SERIALIZED, NON-SERIALIZED or CARE_PLUS.`);
+      return;
+    }
+
+    const srp = parseItemMoney(raw.srp);
+    const cost = parseItemMoney(raw.cost);
+    if (!Number.isFinite(srp)) {
+      errors.push(`Line ${line}: SRP "${raw.srp}" is not a number.`);
+      return;
+    }
+    if (!Number.isFinite(cost)) {
+      errors.push(`Line ${line}: COST "${raw.cost}" is not a number.`);
+      return;
+    }
+
+    const active = parseItemActive(raw.active);
+    if (active === null) {
+      errors.push(`Line ${line}: ACTIVE "${raw.active}" must be TRUE or FALSE.`);
+      return;
+    }
+
+    if (byCode.has(code)) duplicates++;
+    byCode.set(code, { code, desc, brand, track, srp, cost, active });
+  });
+
+  return { rows: [...byCode.values()], errors, duplicates };
+}
+
+function downloadItemMasterTemplate() {
+  if (!window.XLSX) { toast("Excel library is still loading."); return; }
+  const ws = XLSX.utils.aoa_to_sheet([
+    ["EXACT_ITEM_CODE", "MODEL_DESCRIPTION", "BRAND", "TRACK_TYPE", "SRP", "COST", "ACTIVE"],
+    ["EP-T4511XBEGWW", "45W POWER ADAPTER W/ CABLE BLACK", "SAMSUNG ACCS", "NON-SERIALIZED", 2190, 1250, "TRUE"],
+    ["SC-PLUS-1YR", "SAMSUNG CARE+ 1 YEAR PLAN", "SAMSUNG CARE+", "CARE_PLUS", 3490, 2200, "TRUE"]
+  ]);
+  ws["!cols"] = [{ wch: 24 }, { wch: 44 }, { wch: 18 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 8 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "ITEM_MASTER");
+  XLSX.writeFile(wb, `JCT_Item_Master_Template_${getManilaTodayStr()}.xlsx`);
+}
+
+function renderItemUploadErrors(list) {
+  const box = $("itemUploadErrors");
+  if (!box) return;
+  if (!list || !list.length) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    return;
+  }
+  box.classList.remove("hidden");
+  box.innerHTML = `<div class="font-extrabold">Fix these before uploading — nothing was saved:</div>` +
+    list.slice(0, 12).map(x => `<div>• ${esc(x)}</div>`).join("") +
+    (list.length > 12 ? `<div>… and ${fmtInt(list.length - 12)} more.</div>` : "");
+}
+
+function renderItemUploadPreview(duplicates = 0) {
+  const rows = state.pendingItemRows;
+  const errors = state.pendingItemErrors;
+  $("itemPreviewCard").classList.remove("hidden");
+  $("itemPreviewSummary").textContent =
+    `${fmtInt(rows.length)} item(s) ready` +
+    (duplicates ? ` • ${fmtInt(duplicates)} duplicate code(s) collapsed (last row wins)` : "") +
+    (errors.length ? ` • ${fmtInt(errors.length)} row error(s)` : "");
+
+  const money = v => Number(v).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  $("tItemPreview").innerHTML = rows.slice(0, 80).map(r => `
+    <tr class="border-t border-slate-100">
+      <td class="p-1.5 font-mono font-bold text-indigo-700">${esc(r.code)}</td>
+      <td class="p-1.5">${esc(r.desc)}</td>
+      <td class="p-1.5 text-slate-500">${esc(r.brand)}</td>
+      <td class="p-1.5 text-slate-500">${esc(r.track)}</td>
+      <td class="p-1.5 text-right font-bold">${money(r.srp)}</td>
+      <td class="p-1.5 text-right text-slate-600">${money(r.cost)}</td>
+    </tr>`).join("") || emptyRow(6, "No valid rows found.");
+
+  renderItemUploadErrors(errors);
+  $("btnSaveItemBatch").disabled = !rows.length || errors.length > 0;
+}
+
+async function handleItemMasterExcelFile(file) {
+  if (!file) return;
+  const lower = file.name.toLowerCase();
+  if (lower.endsWith(".xlsm") || lower.endsWith(".xlsb")) {
+    toast("Macro-enabled workbooks (.xlsm/.xlsb) are blocked for security. Save as .xlsx or .csv.");
+    $("itemExcelFile").value = "";
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    toast("Excel file exceeds 5 MB limit.");
+    $("itemExcelFile").value = "";
+    return;
+  }
+  if (!window.XLSX) { toast("Excel reader library still loading."); return; }
+
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: "array", raw: true });
+    const sheetRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: "" });
+    if (sheetRows.length < 2) throw new Error("No data rows found in the Excel file.");
+
+    let hdrIdx = 0;
+    for (let r = 0; r < Math.min(sheetRows.length, 10); r++) {
+      const up = (sheetRows[r] || []).map(c => sanitizeExcelCell(c).toUpperCase());
+      if (up.some(h => h.includes("CODE"))) { hdrIdx = r; break; }
+    }
+
+    const hdr = (sheetRows[hdrIdx] || []).map(c => sanitizeExcelCell(c).toUpperCase());
+    const findCol = keys => hdr.findIndex(h => keys.some(k => h === k || h.includes(k)));
+    const cCode = findCol(["EXACT_ITEM_CODE", "ITEM CODE", "MODEL CODE", "SKU", "CODE"]);
+    if (cCode === -1) throw new Error("Missing required column: EXACT_ITEM_CODE.");
+    const cDesc = findCol(["MODEL_DESCRIPTION", "DESCRIPTION", "MODEL"]);
+    const cBrand = findCol(["BRAND"]);
+    const cTrack = findCol(["TRACK_TYPE", "TRACK"]);
+    const cSrp = findCol(["SRP"]);
+    const cCost = findCol(["COST"]);
+    const cActive = findCol(["ACTIVE"]);
+
+    const raw = [];
+    for (let r = hdrIdx + 1; r < sheetRows.length; r++) {
+      const row = sheetRows[r] || [];
+      raw.push({
+        code: row[cCode],
+        desc: cDesc > -1 ? row[cDesc] : "",
+        brand: cBrand > -1 ? row[cBrand] : "",
+        track: cTrack > -1 ? row[cTrack] : "",
+        srp: cSrp > -1 ? row[cSrp] : 0,
+        cost: cCost > -1 ? row[cCost] : 0,
+        active: cActive > -1 ? row[cActive] : ""
+      });
+    }
+    if (!raw.length) throw new Error("No rows found under the header row.");
+
+    const parsed = normalizeItemUploadRows(raw);
+    if (parsed.rows.length > ITEM_UPLOAD_MAX_ROWS) {
+      throw new Error(`Upload at most ${ITEM_UPLOAD_MAX_ROWS} items per batch. Split the file.`);
+    }
+    if (!parsed.rows.length && !parsed.errors.length) throw new Error("No valid rows with an EXACT_ITEM_CODE were found.");
+
+    state.pendingItemRows = parsed.rows;
+    state.pendingItemErrors = parsed.errors;
+    state.pendingItemFileName = sanitizeExcelCell(file.name);
+    $("itemFileName").textContent = `${state.pendingItemFileName} • ${fmtInt(parsed.rows.length)} item(s)`;
+    renderItemUploadPreview(parsed.duplicates);
+  } catch (err) {
+    state.pendingItemRows = [];
+    state.pendingItemErrors = [];
+    state.pendingItemFileName = "";
+    $("itemPreviewCard").classList.add("hidden");
+    $("btnSaveItemBatch").disabled = true;
+    toast("Excel parse error: " + (err.message || "Invalid file"));
+  } finally {
+    $("itemExcelFile").value = "";
+  }
+}
+
+async function saveItemMasterBatch() {
+  if (!hasPermission(state.activeUser, "inv_item_upload")) {
+    toast("You do not have permission to upload items.");
+    return;
+  }
+  if (state.pendingItemErrors.length) { toast("Fix the row errors before uploading."); return; }
+  if (!state.pendingItemRows.length) { toast("Attach a valid item Excel file first."); return; }
+
+  const btn = $("btnSaveItemBatch");
+  const original = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Uploading...";
+
+  try {
+    const payload = state.pendingItemRows.map(r => ({
+      exact_item_code: r.code,
+      grouped_model_color: r.desc,
+      brand: r.brand,
+      track_type: r.track,
+      default_srp: r.srp,
+      default_cost: r.cost,
+      is_active: r.active
+    }));
+
+    const res = await sbTryRpc("app_bulk_upsert_item_master", {
+      p_secret: getActivePin(),
+      p_rows: payload
+    });
+    if (!res.supported) {
+      toast("Batch item upload is not installed yet. Ask the Owner to run supabase/24_item_master_bulk_upload.sql.");
+      return;
+    }
+
+    const data = res.data || {};
+    if (data.ok === false) {
+      const list = Array.isArray(data.errors) && data.errors.length
+        ? data.errors.map(e => `Row ${e.row}: ${e.message}`)
+        : [data.error || "The server rejected the upload."];
+      renderItemUploadErrors(list);
+      toast("Upload rejected — nothing was saved.");
+      return;
+    }
+
+    const inserted = Number(data.inserted) || 0;
+    const updated = Number(data.updated) || 0;
+    state.pendingItemRows = [];
+    state.pendingItemErrors = [];
+    state.pendingItemFileName = "";
+    $("itemPreviewCard").classList.add("hidden");
+    $("itemFileName").textContent = "No file attached yet";
+    renderItemUploadErrors([]);
+    toast(`✅ Item master saved: ${fmtInt(inserted)} new, ${fmtInt(updated)} updated.`);
+    await syncAllInventory(false);
+  } catch (err) {
+    toast("Item upload failed: " + (err.message || "SQL Error"));
+  } finally {
+    btn.disabled = state.pendingItemRows.length === 0 || state.pendingItemErrors.length > 0;
+    btn.textContent = original;
+  }
+}
+
+// =========================================================================
 // TAB 4: P.COUNT VS. SOH RECONCILIATION (DUAL DATE RANGE)
 // =========================================================================
 function renderCompareTab() {
@@ -1887,6 +2155,15 @@ async function initInventoryModule() {
   $("btnSyncAll").addEventListener("click", () => syncAllInventory(true));
   $("btnCopyFifo").addEventListener("click", copyFifoPriorityList);
   $("btnExportCsv").addEventListener("click", exportActiveTabCsv);
+
+  // Batch item master upload
+  $("btnDownloadItemTemplate").addEventListener("click", downloadItemMasterTemplate);
+  $("btnPickItemExcel").addEventListener("click", () => $("itemExcelFile").click());
+  $("itemExcelFile").addEventListener("change", e => {
+    const f = e.target.files && e.target.files[0];
+    handleItemMasterExcelFile(f);
+  });
+  $("btnSaveItemBatch").addEventListener("click", saveItemMasterBatch);
 
   document.querySelectorAll(".inv-tab").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
 
