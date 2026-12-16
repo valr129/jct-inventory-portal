@@ -1198,9 +1198,12 @@ async function load2026DeliveryCatalog(forceSheetRefresh = false) {
   } catch (_) {}
 
   try {
-    const { data } = await supabaseRestFetch("deliveries_received?select=*&order=delivery_date.desc&limit=1000");
-    if (Array.isArray(data)) {
-      data.forEach(d => {
+    // Oldest delivery applied first, newest last, so the latest purchase cost
+    // wins the single skuMap slot. Reads through app_read (23_*.sql); a user
+    // without delivery access keeps the sheet-sourced price, as before.
+    const drRows = await sbFetchAllPages("deliveries_received?select=*&order=delivery_date.desc,created_at_ms.desc&limit=1000", 1);
+    if (Array.isArray(drRows)) {
+      [...drRows].reverse().forEach(d => {
         const qty = Number(d.qty) || 1;
         const unitSrp = qty > 1 && Number(d.line_srp) > 0 ? round2(Number(d.line_srp) / qty) : (Number(d.line_srp) || 0);
         addDeliveryEntry(String(d.exact_item_code || d.model || "").toUpperCase(), String(d.grouped_model_color || d.model || "").toUpperCase(), String(d.color || "").toUpperCase(), String(d.imei || ""), Number(d.unit_cost) || Number(d.line_cost) || 0, unitSrp, String(d.branch || "").toUpperCase(), String(d.dr_no || ""), String(d.source_tab || "SAMSUNG").toUpperCase(), Boolean(d.is_foc), String(d.item_type || "SERIALIZED").toUpperCase());
