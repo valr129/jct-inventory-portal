@@ -289,6 +289,65 @@ function generateUniqueRef(prefix) {
   return `JCT-${prefix}-${ymd}-${num}`;
 }
 
+// ---- Branch-scoped PO number generator ----
+// Format: "<ENTITY> <BRANCH CODE>-<8-digit sequence> <BRANCH SHORT NAME>"
+// e.g. SES MEGA -> "JANBC 2-00000001 SES MG", SES GC -> "CABL 4-00000001 SES GC"
+const PO_NUMBER_SCHEMES = new Map([
+  ["SES MEGA", Object.freeze({ prefix: "JANBC", code: "2", suffix: "SES MG" })],
+  ["SES GC", Object.freeze({ prefix: "CABL", code: "4", suffix: "SES GC" })],
+  ["AYALA", Object.freeze({ prefix: "JANBC", code: "6", suffix: "SES AC" })],
+  ["SES CALOOCAN", Object.freeze({ prefix: "CABL", code: "5", suffix: "SES NC" })],
+  ["TMEI MEGA", Object.freeze({ prefix: "JANBC", code: "10", suffix: "TMEI MG" })],
+  ["TMEI GC", Object.freeze({ prefix: "CABL", code: "11", suffix: "TMEI GC" })]
+]);
+const PO_BRANCH_ALIASES = new Map([
+  ["SES MEGAMALL", "SES MEGA"],
+  ["SES GRAND CENTRAL", "SES GC"],
+  ["SES AYALA CIRCUIT", "AYALA"],
+  ["SES AYALA", "AYALA"],
+  ["SES NORTH CALOOCAN", "SES CALOOCAN"],
+  ["TMEI MEGAMALL", "TMEI MEGA"],
+  ["TMEI GRAND CENTRAL", "TMEI GC"]
+]);
+
+function normalizePoBranchKey(branch) {
+  return String(branch || "").trim().toUpperCase().replace(/\s+/g, " ");
+}
+
+function getPoNumberScheme(branch) {
+  const key = normalizePoBranchKey(branch);
+  if (!key) return null;
+  const canonical = PO_BRANCH_ALIASES.get(key) || key;
+  return PO_NUMBER_SCHEMES.get(canonical) || null;
+}
+
+function extractPoSequence(poNo, scheme) {
+  if (!scheme) return 0;
+  const normalized = normalizePoBranchKey(poNo);
+  if (!normalized) return 0;
+  const suffixPattern = scheme.suffix.split(/\s+/).join("\\s+");
+  const re = new RegExp(`^(?:${scheme.prefix}\\s+)?${scheme.code}\\s*-\\s*(\\d+)(?:\\s+${suffixPattern})?$`);
+  const m = normalized.match(re);
+  if (!m) return 0;
+  const n = parseInt(m[1], 10);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function generateNextPoNo(branch, existingPoNos) {
+  const scheme = getPoNumberScheme(branch);
+  if (!scheme) return "";
+  const list = Array.isArray(existingPoNos) ? existingPoNos : [];
+  let maxSeq = 0;
+  for (let i = 0; i < list.length; i++) {
+    const raw = list[i];
+    const val = (raw && typeof raw === "object") ? (raw.poNo ?? raw.po_no ?? "") : raw;
+    const n = extractPoSequence(val, scheme);
+    if (n > maxSeq) maxSeq = n;
+  }
+  const next = maxSeq + 1;
+  return `${scheme.prefix} ${scheme.code}-${String(next).padStart(8, "0")} ${scheme.suffix}`;
+}
+
 // =========================================================================
 // ACCESS CONTROL (shared across all modules)
 // =========================================================================

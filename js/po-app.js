@@ -632,6 +632,19 @@ function renderAllTabs() {
 // =========================================================================
 // + NEW PO MODAL (MANUAL + EXCEL & PDF DATA PULL)
 // =========================================================================
+// Fill the PO # from the branch scheme when the field is still blank/auto.
+function applyAutoPoNoToModal() {
+  const input = $("newPoNo");
+  const branchEl = $("newPoBranch");
+  if (!input || !branchEl) return;
+  const branch = getLockedUserBranch(state.activeUser) || branchEl.value;
+  const nextPoNo = generateNextPoNo(branch, state.sbPoRows);
+  if (!shouldOverrideDocNo(input)) return;
+  input.value = nextPoNo;
+  if (nextPoNo) input.dataset.autoRef = nextPoNo;
+  else delete input.dataset.autoRef;
+}
+
 function openCreatePoModal() {
   if (!hasPermission(state.activeUser, "po_create")) { toast("You do not have permission to create POs."); return; }
   const ref = generateUniqueRef("PO");
@@ -642,8 +655,9 @@ function openCreatePoModal() {
   $("newPoBranch").innerHTML = state.branches.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
   if (locked) { $("newPoBranch").value = locked; $("newPoBranch").disabled = true; }
   else { $("newPoBranch").disabled = false; $("newPoBranch").value = state.branches[0] || "SES MEGA"; }
-  $("newPoNo").value = ref;
-  $("newPoNo").dataset.autoRef = ref;
+  $("newPoNo").value = "";
+  delete $("newPoNo").dataset.autoRef;
+  applyAutoPoNoToModal();
   $("newPoSupplier").value = "SAMSUNG";
   ["newPoCode", "newPoModel", "newPoVariant", "newPoColor", "newPoCategory", "newPoLineType", "newPoRemarks", "newPoExtraStatus"].forEach(id => { if ($(id)) $(id).value = ""; });
   $("newPoQty").value = 1;
@@ -732,9 +746,11 @@ async function handlePoImportFile(file) {
         const content = await page.getTextContent();
         fullText += "\n" + content.items.map(it => it.str).join(" ");
       }
-      const poMatch = fullText.match(/\b(?:PO[#\s:-]*|PURCHASE ORDER[#\s:-]*)([A-Z0-9\-]{4,20})\b/i);
+      const newFormatPo = fullText.match(/\b(?:JANBC|CABL)\s+\d{1,2}\s*-\s*\d{8}\s+(?:SES|TMEI)\s+(?:MG|GC|AC|NC)\b/i);
+      const poMatch = newFormatPo || fullText.match(/\b(?:PO[#\s:-]*|PURCHASE ORDER[#\s:-]*)([A-Z0-9\-]{4,20})\b/i);
       if (poMatch && shouldOverrideDocNo($("newPoNo"))) {
-        $("newPoNo").value = poMatch[1].toUpperCase();
+        const importedPo = newFormatPo ? newFormatPo[0].replace(/\s+/g, " ") : poMatch[1];
+        $("newPoNo").value = importedPo.toUpperCase();
         delete $("newPoNo").dataset.autoRef;
       }
 
@@ -912,8 +928,8 @@ function openReceiveDrModal() {
     openSqlPos.map(p => `<option value="${esc(p.id)}">${esc(p.poNo)} • ${esc(p.branch)} • ${esc(p.code)} (Open Bal: ${p.balQty})</option>`).join("");
 
   state.linkedPoObj = null;
-  $("drNo").value = ref;
-  $("drNo").dataset.autoRef = ref;
+  $("drNo").value = "";
+  delete $("drNo").dataset.autoRef;
   $("drPoNo").value = "";
   $("drSupplier").value = "SAMSUNG";
   $("drCode").value = "";
@@ -1075,7 +1091,7 @@ function downloadPoTemplate() {
     { wch: 18 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 26 }
   ];
   const sampleRow = [
-    "JCT-PO-261223-000001", "SM-S948BZKCPHL", "S26 ULTRA 512GB TITANIUM BLACK",
+    "JANBC 2-00000001 SES MG", "SM-S948BZKCPHL", "S26 ULTRA 512GB TITANIUM BLACK",
     2, 60000, 74990, "512GB", "TITANIUM BLACK", "S SERIES", "BLANKET", "", "Sample row only"
   ];
   const wsData = XLSX.utils.aoa_to_sheet([headers]);
@@ -1087,12 +1103,13 @@ function downloadPoTemplate() {
     ["HOW TO USE"],
     ["1. Fill in the 'PO Template' sheet (first sheet). Keep the header row unchanged."],
     ["2. EXACT ITEM CODE and QTY are required on every line. All other columns are optional."],
-    ["3. PO NUMBER is optional — leave it blank (or keep the auto-generated PO#) and the portal assigns one automatically."],
+    ["3. PO NUMBER is optional — leave it blank to keep the portal's branch-based auto PO# (e.g. JANBC 2-00000001 SES MG)."],
+    ["   PO# format per branch: SES MEGA = JANBC 2-... SES MG | SES GC = CABL 4-... SES GC | AYALA = JANBC 6-... SES AC | SES CALOOCAN = CABL 5-... SES NC | TMEI MEGA = JANBC 10-... TMEI MG | TMEI GC = CABL 11-... TMEI GC."],
     ["4. Save as .xlsx, .xls, .csv, or .pdf and upload it in PO module > New PO > Import Excel / PDF."],
     ["5. Do not rename the headers and do not place notes above the header row in the 'PO Template' sheet."],
     [],
     ["COLUMN GUIDE"],
-    ["PO NUMBER", "Header PO # shared by all lines of the PO. Blank = auto-generated PO#."],
+    ["PO NUMBER", "Header PO # shared by all lines of the PO. Blank = branch-based auto PO# (8-digit sequence per branch)."],
     ["EXACT ITEM CODE", "Required. Supplier / Samsung exact model code (e.g. SM-S948BZKCPHL)."],
     ["DESCRIPTION", "Model description shown in reports (e.g. S26 ULTRA 512GB TITANIUM BLACK)."],
     ["QTY", "Required. Whole number of units ordered."],
@@ -1212,6 +1229,7 @@ async function initPoModule() {
   });
 
   // Create PO Modal
+  $("newPoBranch").addEventListener("change", applyAutoPoNoToModal);
   $("btnOpenCreatePo").addEventListener("click", openCreatePoModal);
   $("btnCloseCreatePo").addEventListener("click", () => $("createPoModal").classList.add("hidden"));
   $("btnCancelCreatePo").addEventListener("click", () => $("createPoModal").classList.add("hidden"));

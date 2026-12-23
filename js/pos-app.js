@@ -172,6 +172,11 @@ function refreshCurrentTxnRef(autoFillDocInput = false) {
   if (autoFillDocInput && $("inSi")) $("inSi").value = ref.replace(/^JCT-/, "");
 }
 
+// Only internal reservation / return refs auto-fill; DR#, SI#, CR# / OR# are manual.
+function isAutoDocNoType(docType = state.docType) {
+  return docType === "RESERVATION SLIP" || docType === "SALES RETURN";
+}
+
 // =========================================================================
 // SUPABASE CLIENT + PHASE 1 BCRYPT SESSION GUARD
 // =========================================================================
@@ -352,7 +357,7 @@ function selectSoldRowForReturn(row) {
 
   state.payments = [createDefaultPayment(netPaid, row.mop || "CASH")];
   renderPaymentsList();
-  refreshCurrentTxnRef(true);
+  refreshCurrentTxnRef(isAutoDocNoType());
   $("inReturnReason")?.focus();
 }
 
@@ -801,6 +806,7 @@ function clearPulledReservation() {
 // 4 DOCUMENT TYPES CONTROLLER
 // =========================================================================
 function setDocumentType(docType) {
+  const prevDocType = state.docType;
   state.docType = docType;
   const isReservation = docType === "RESERVATION SLIP";
   const isCollection = docType === "COLLECTION / AR";
@@ -809,7 +815,9 @@ function setDocumentType(docType) {
 
   clearPulledReservation();
   clearSalesReturnLookup();
-  refreshCurrentTxnRef(true);
+  const autoDocNo = isAutoDocNoType(docType);
+  refreshCurrentTxnRef(autoDocNo);
+  if (!autoDocNo && $("inSi") && prevDocType !== docType) $("inSi").value = "";
 
   document.querySelectorAll(".doc-type-btn").forEach(btn => {
     const on = btn.dataset.doctype === docType;
@@ -831,13 +839,13 @@ function setDocumentType(docType) {
     "COLLECTION / AR": {
       cls: "bg-indigo-50 border-indigo-200 text-indigo-950",
       html: "<strong>💵 2. Collection / Acknowledgement Receipt:</strong> Pull a Reservation Ref# below to auto-fill customer, unit particulars &amp; balance payment.",
-      docLbl: "Collection / AR # *", docPh: "Auto CR #", saveBtn: "Save Collection / AR Receipt",
+      docLbl: "Collection / AR # (CR / OR #) *", docPh: "Enter CR / OR #", saveBtn: "Save Collection / AR Receipt",
       btnCls: "bg-indigo-600 hover:bg-indigo-500"
     },
     "SALES INVOICE": {
       cls: "bg-emerald-50 border-emerald-200 text-emerald-950",
-      html: "<strong>🧾 3. Sales Invoice:</strong> Pull a saved Reservation Ref# below to auto-fill all unit/customer details &amp; convert the reservation, OR encode a direct walk-in sale. The Sales Invoice # is auto-generated — you can still edit it.",
-      docLbl: "Sales Invoice # *", docPh: "Auto SI #", saveBtn: "Save Sales Invoice to Supabase Cloud",
+      html: "<strong>🧾 3. Sales Invoice:</strong> Pull a saved Reservation Ref# below to auto-fill all unit/customer details &amp; convert the reservation, OR encode a direct walk-in sale.",
+      docLbl: "Sales Invoice # *", docPh: "e.g. SI-10452", saveBtn: "Save Sales Invoice to Supabase Cloud",
       btnCls: "bg-emerald-600 hover:bg-emerald-500"
     },
     "SALES RETURN": {
@@ -853,6 +861,7 @@ function setDocumentType(docType) {
   $("docTypeNotice").innerHTML = cfg.html;
   $("lblDocNo").textContent = cfg.docLbl;
   $("inSi").placeholder = cfg.docPh;
+  $("btnAutoDocNo")?.classList.toggle("hidden", !autoDocNo);
   $("btnSaveReceiptText").textContent = cfg.saveBtn;
   $("btnSaveReceipt").className = "w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-white text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer " + cfg.btnCls;
 
@@ -1931,7 +1940,9 @@ function resetFormAfterSave() {
   state.cartItems = [];
   state.payments = [createDefaultPayment(0)];
   clearItemBuilderOnly();
-  refreshCurrentTxnRef(true);
+  const autoDocNo = isAutoDocNoType();
+  refreshCurrentTxnRef(autoDocNo);
+  if (!autoDocNo) $("inSi").value = "";
   renderCartAndSyncPayments(true);
 }
 
@@ -2177,8 +2188,9 @@ async function initPosModule() {
   });
 
   $("btnCopyTxnRef").addEventListener("click", () => copyTextSafe(state.currentTxnRef, `Copied ${state.currentTxnRef}!`));
-  $("btnRegenTxnRef").addEventListener("click", () => { refreshCurrentTxnRef(true); toast(`Fresh Ref#: ${state.currentTxnRef}`); });
+  $("btnRegenTxnRef").addEventListener("click", () => { refreshCurrentTxnRef(isAutoDocNoType()); toast(`Fresh Ref#: ${state.currentTxnRef}`); });
   $("btnAutoDocNo").addEventListener("click", () => {
+    if (!isAutoDocNoType()) { toast("Enter the document number manually."); return; }
     if (!state.currentTxnRef) refreshCurrentTxnRef(false);
     $("inSi").value = state.currentTxnRef.replace(/^JCT-/, "");
   });
@@ -2189,8 +2201,8 @@ async function initPosModule() {
   $("btnPullRsvNow").addEventListener("click", () => pullReservationByRef($("inPullRsvRef").value || $("selActiveReservation").value));
   $("btnClearPulledRsv").addEventListener("click", clearPulledReservation);
 
-  $("inDate").addEventListener("change", e => { $("autoMonthBadge").textContent = monthFromYmd(e.target.value); refreshCurrentTxnRef(true); });
-  $("inBranch").addEventListener("change", () => { try { localStorage.setItem("CLOUD_DSR_BRANCH", $("inBranch").value); } catch (_) {} refreshCurrentTxnRef(true); });
+  $("inDate").addEventListener("change", e => { $("autoMonthBadge").textContent = monthFromYmd(e.target.value); refreshCurrentTxnRef(isAutoDocNoType()); });
+  $("inBranch").addEventListener("change", () => { try { localStorage.setItem("CLOUD_DSR_BRANCH", $("inBranch").value); } catch (_) {} refreshCurrentTxnRef(isAutoDocNoType()); });
   $("inArAmount").addEventListener("input", () => { if (state.payments.length === 1) state.payments[0].amount = round2(Number($("inArAmount").value) || 0); renderPaymentsList(); });
 
   $("inFl").addEventListener("focus", () => { renderFlDropdown(false); $("flDropdown").classList.remove("hidden"); });
@@ -2274,7 +2286,7 @@ async function initPosModule() {
   $("btnCloseDupSale").addEventListener("click", () => $("dupSaleModal").classList.add("hidden"));
 
   await Promise.all([fetchSupabaseRows(false, false), load2026DeliveryCatalog(false)]);
-  refreshCurrentTxnRef(true);
+  refreshCurrentTxnRef(isAutoDocNoType());
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initPosModule);
