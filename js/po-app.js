@@ -2,8 +2,8 @@
 // CONFIG — MODULE 3: PURCHASE ORDER (PHASE 1 HARDENED & PROTOTYPE-SAFE)
 // =========================================================================
 const CURRENT_PAGE_NAME = "Purchase Order Module";
-const CACHE_LOGISTICS_KEY = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.CACHE_LOGISTICS_KEY) || "JCT_CACHE_LOGISTICS_2026";
-const CACHE_PO_SNAP_KEY = "JCT_CACHE_PO_SNAP_" + (window.JCT_YEAR || new Date().getFullYear());
+const CACHE_LOGISTICS_KEY = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.CACHE_LOGISTICS_KEY) || "JCT_CACHE_CLOUD_STOCK_2026";
+const CACHE_PO_SNAP_KEY = "JCT_CACHE_PO_SNAP_CLOUD_" + (window.JCT_YEAR || new Date().getFullYear());
 
 const MONTHS = monthLabels(window.JCT_YEAR || new Date().getFullYear());
 const FALLBACK_BRANCHES = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.BRANCHES) || ["SES MEGA","SES GC","AYALA","SES CALOOCAN","TMEI MEGA","TMEI GC","ONLINE","SPS SAN PEDRO"];
@@ -201,33 +201,6 @@ function stampPoTimeOut(useKeepalive = true) {
 // =========================================================================
 // DATA LOADERS & NORMALIZERS
 // =========================================================================
-function mapSheetPoToNormalized(r) {
-  const qty = Number(r[11]) || 0;
-  const unitCost = Number(r[12]) || 0;
-  const servedQty = Number(r[14]) || 0;
-  const balQty = Number(r[15]) || 0;
-  return {
-    source: "SHEET",
-    id: "",
-    date: String(r[0] || "").trim(),
-    month: String(r[1] || "").trim(),
-    branch: String(r[2] || "").trim().toUpperCase(),
-    poNo: String(r[3] || "").trim().toUpperCase(),
-    supplier: "SAMSUNG",
-    code: String(r[4] || r[6] || "").trim().toUpperCase(),
-    model: String(r[6] || r[4] || "").trim().toUpperCase(),
-    color: String(r[7] || "").trim().toUpperCase(),
-    srp: Number(r[10]) || 0,
-    qty,
-    unitCost,
-    totalAmt: Number(r[13]) || round2(qty * unitCost),
-    servedQty,
-    balQty,
-    balAmt: Number(r[17]) || round2(balQty * unitCost),
-    status: String(r[18] || (balQty <= 0 ? "FULLY SERVED" : "UNSERVED")).trim().toUpperCase()
-  };
-}
-
 function mapSbPoToNormalized(p) {
   const qty = Number(p.qty) || 0;
   const unitCost = Number(p.unit_cost) || 0;
@@ -242,38 +215,22 @@ function mapSbPoToNormalized(p) {
     poNo: String(p.po_no || "").trim().toUpperCase(),
     supplier: String(p.supplier || "SAMSUNG").trim().toUpperCase(),
     code: String(p.model_code || "").trim().toUpperCase(),
+    variant: String(p.variant || "").trim().toUpperCase(),
     model: String(p.model || p.model_code || "").trim().toUpperCase(),
     color: String(p.color || "").trim().toUpperCase(),
+    category: String(p.category || "").trim().toUpperCase(),
+    lineType: String(p.line_type || "").trim().toUpperCase(),
     srp: Number(p.srp) || 0,
     qty,
     unitCost,
     totalAmt: Number(p.total_amt) || round2(qty * unitCost),
     servedQty,
     balQty,
+    servedAmt: (p.served_amt !== null && p.served_amt !== undefined && p.served_amt !== "") ? Number(p.served_amt) : round2(servedQty * unitCost),
     balAmt: (p.bal_amt !== null && p.bal_amt !== undefined && p.bal_amt !== "") ? Number(p.bal_amt) : round2(balQty * unitCost),
-    status: String(p.status || "UNSERVED").trim().toUpperCase()
-  };
-}
-
-function mapSheetDrToNormalized(r) {
-  return {
-    source: "SHEET",
-    date: String(r[0] || "").trim(),
-    month: String(r[1] || "").trim(),
-    sourceTab: String(r[2] || "SAMSUNG").trim().toUpperCase(),
-    supplier: String(r[3] || r[2] || "SAMSUNG").trim().toUpperCase(),
-    branch: String(r[4] || "").trim().toUpperCase(),
-    drNo: String(r[5] || "").trim().toUpperCase(),
-    poNo: String(r[6] || "").trim().toUpperCase(),
-    qty: Number(r[7]) || 0,
-    exactCode: String(r[18] || r[8] || "").trim().toUpperCase(),
-    grouped: String(r[19] || r[8] || "").trim().toUpperCase(),
-    imei: String(r[11] || "").trim().toUpperCase(),
-    itemType: String(r[12] || "SERIALIZED").trim().toUpperCase(),
-    isFoc: Boolean(Number(r[13]) === 1),
-    unitCost: Number(r[14]) || 0,
-    lineCost: Number(r[15]) || 0,
-    lineSrp: Number(r[16]) || 0
+    status: String(p.status || "UNSERVED").trim().toUpperCase(),
+    remarks: String(p.remarks || "").trim(),
+    extraStatus: String(p.extra_status || "").trim().toUpperCase()
   };
 }
 
@@ -288,6 +245,9 @@ function mapSbDrToNormalized(d) {
     drNo: String(d.dr_no || "").trim().toUpperCase(),
     poNo: String(d.po_no || "").trim().toUpperCase(),
     qty: Number(d.qty) || 1,
+    model: String(d.model || d.exact_item_code || "").trim().toUpperCase(),
+    variant: String(d.variant || "").trim().toUpperCase(),
+    color: String(d.color || "").trim().toUpperCase(),
     exactCode: String(d.exact_item_code || d.model || "").trim().toUpperCase(),
     grouped: String(d.grouped_model_color || d.model || d.exact_item_code || "").trim().toUpperCase(),
     imei: String(d.imei || "").trim().toUpperCase(),
@@ -295,7 +255,8 @@ function mapSbDrToNormalized(d) {
     isFoc: Boolean(d.is_foc),
     unitCost: Number(d.unit_cost) || 0,
     lineCost: Number(d.line_cost) || 0,
-    lineSrp: Number(d.line_srp) || 0
+    lineSrp: Number(d.line_srp) || 0,
+    remarks: String(d.remarks || "").trim()
   };
 }
 
@@ -430,7 +391,7 @@ function persistPoCache() {
   } catch (_) {}
 }
 
-async function syncAllData(forceSheetRefresh = false) {
+async function syncAllData(forceRefresh = false) {
   if (state.isSyncing) return;
   state.isSyncing = true;
   $("syncIcon")?.classList.add("spin");
@@ -438,13 +399,11 @@ async function syncAllData(forceSheetRefresh = false) {
   setPill("warn", "Syncing PO & Deliveries...");
 
   try {
-    const sheetUrl = forceSheetRefresh ? `${LOGISTICS_API_URL}?refresh=1` : LOGISTICS_API_URL;
-    const [brData, sbPoRaw, sbDrRaw, imRaw, sheetRes] = await Promise.all([
+    const [brData, sbPoRaw, sbDrRaw, imRaw] = await Promise.all([
       sbFetch("pos_branches?select=name,sort_order&is_active=eq.true&order=sort_order.asc,name.asc").then(r => r.data).catch(() => null),
-      sbFetchAllPages("purchase_orders?select=*&order=po_date.desc,created_at_ms.desc", 20).catch(() => []),
-      sbFetchAllPages("deliveries_received?select=*&order=delivery_date.desc,created_at_ms.desc", 20).catch(() => []),
-      sbFetchAllPages("pos_item_master?select=*&is_active=eq.true&order=exact_item_code.asc", 10).catch(() => []),
-      fetch(sheetUrl, { method: "GET", redirect: "follow" }).then(r => r.ok ? r.json() : {}).catch(() => ({}))
+      sbFetchAllPages("purchase_orders?select=*&order=po_date.desc,created_at_ms.desc,id.desc", 50).catch(() => []),
+      sbFetchAllPages("deliveries_received?select=*&order=delivery_date.desc,created_at_ms.desc,id.desc", 50).catch(() => []),
+      sbFetchAllPages("pos_item_master?select=*&is_active=eq.true&order=exact_item_code.asc,id.asc", 20).catch(() => [])
     ]);
 
     if (Array.isArray(brData) && brData.length) {
@@ -456,20 +415,17 @@ async function syncAllData(forceSheetRefresh = false) {
 
     state.itemMasterRows = Array.isArray(imRaw) ? imRaw : [];
     state.sbPoRows = sbPoRaw.map(mapSbPoToNormalized);
-    const rawSheetPo = Array.isArray(sheetRes?.poRows) ? sheetRes.poRows : [];
-    const rawSheetDr = Array.isArray(sheetRes?.delivRows) ? sheetRes.delivRows : [];
-    const sheetPo = rawSheetPo.map(mapSheetPoToNormalized);
-    state.poRows = [...state.sbPoRows, ...sheetPo].sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0));
+    state.poRows = [...state.sbPoRows].sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0));
 
     const sbDr = sbDrRaw.map(mapSbDrToNormalized);
-    const sheetDr = rawSheetDr.map(mapSheetDrToNormalized);
-    state.delivRows = [...sbDr, ...sheetDr].sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0));
+    state.delivRows = [...sbDr].sort((a, b) => (b.date > a.date ? 1 : b.date < a.date ? -1 : 0));
 
     try {
       sessionStorage.setItem(CACHE_LOGISTICS_KEY, JSON.stringify({
         ts: Date.now(),
-        poRows: rawSheetPo,
-        delivRows: rawSheetDr
+        source: "SUPABASE",
+        poRows: sbPoRaw.map(cloudPoRowToArray),
+        delivRows: sbDrRaw.map(cloudDrRowToArray)
       }));
     } catch (_) {}
     persistPoCache();
@@ -481,10 +437,10 @@ async function syncAllData(forceSheetRefresh = false) {
 
     const hhmm = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     setPill("live", `Live • ${fmtInt(state.poRows.length)} PO • ${fmtInt(state.delivRows.length)} DR (${hhmm})`);
-    if (forceSheetRefresh) toast("Synced Purchase Orders & Deliveries!");
+    if (forceRefresh) toast("Synced Purchase Orders & Deliveries from Supabase!");
   } catch (err) {
     setPill("err", "Sync Warning");
-    if (forceSheetRefresh) toast("Sync error: " + (err.message || "Network error"));
+    if (forceRefresh) toast("Sync error: " + (err.message || "Network error"));
   } finally {
     state.isSyncing = false;
     $("syncIcon")?.classList.remove("spin");
@@ -539,7 +495,7 @@ function getFilteredPoRows() {
     if (state.poStatus !== "ALL" && state.poStatus !== "OPEN_ONLY" && p.status !== state.poStatus) return false;
     if (state.start && p.date < state.start) return false;
     if (state.end && p.date > state.end) return false;
-    if (q && !`${p.date} ${p.branch} ${p.poNo} ${p.supplier} ${p.code} ${p.model} ${p.status}`.toLowerCase().includes(q)) return false;
+    if (q && !`${p.date} ${p.branch} ${p.poNo} ${p.supplier} ${p.code} ${p.variant} ${p.model} ${p.color} ${p.category} ${p.lineType} ${p.status} ${p.remarks} ${p.extraStatus}`.toLowerCase().includes(q)) return false;
     return true;
   });
 }
@@ -553,7 +509,7 @@ function getFilteredDrRows() {
     if (state.supplier !== "ALL" && d.supplier !== state.supplier && d.sourceTab !== state.supplier) return false;
     if (state.start && d.date < state.start) return false;
     if (state.end && d.date > state.end) return false;
-    if (q && !`${d.date} ${d.branch} ${d.drNo} ${d.poNo} ${d.supplier} ${d.exactCode} ${d.grouped} ${d.imei}`.toLowerCase().includes(q)) return false;
+    if (q && !`${d.date} ${d.branch} ${d.drNo} ${d.poNo} ${d.supplier} ${d.exactCode} ${d.model} ${d.variant} ${d.color} ${d.grouped} ${d.imei} ${d.remarks}`.toLowerCase().includes(q)) return false;
     return true;
   });
 }
@@ -688,6 +644,10 @@ function openCreatePoModal() {
   else { $("newPoBranch").disabled = false; $("newPoBranch").value = state.branches[0] || "SES MEGA"; }
   $("newPoNo").value = "";
   $("newPoSupplier").value = "SAMSUNG";
+  ["newPoCode", "newPoModel", "newPoVariant", "newPoColor", "newPoCategory", "newPoLineType", "newPoRemarks", "newPoExtraStatus"].forEach(id => { if ($(id)) $(id).value = ""; });
+  $("newPoQty").value = 1;
+  $("newPoCost").value = 0;
+  $("newPoSrp").value = 0;
   state.poDraftLines = [];
   renderPoDraftLines();
   $("createPoModal").classList.remove("hidden");
@@ -723,16 +683,19 @@ function addManualPoLine() {
   const qty = Math.max(1, Math.round(Number($("newPoQty").value) || 1));
   const unitCost = Math.max(0, round2(Number($("newPoCost").value) || 0));
   const srp = Math.max(0, round2(Number($("newPoSrp").value) || 0));
+  const variant = $("newPoVariant").value.trim().toUpperCase();
   const color = $("newPoColor").value.trim().toUpperCase();
+  const category = $("newPoCategory").value.trim().toUpperCase();
+  const lineType = $("newPoLineType").value.trim().toUpperCase();
+  const remarks = $("newPoRemarks").value.trim();
+  const extraStatus = $("newPoExtraStatus").value.trim().toUpperCase();
   if (!code) { toast("Enter an Exact Item Code."); $("newPoCode").focus(); return; }
 
-  state.poDraftLines.push({ code, model, color, srp, qty, unitCost });
-  $("newPoCode").value = "";
-  $("newPoModel").value = "";
+  state.poDraftLines.push({ code, model, variant, color, category, lineType, srp, qty, unitCost, remarks, extraStatus });
+  ["newPoCode", "newPoModel", "newPoVariant", "newPoColor", "newPoCategory", "newPoLineType", "newPoRemarks", "newPoExtraStatus"].forEach(id => { if ($(id)) $(id).value = ""; });
   $("newPoQty").value = 1;
   $("newPoCost").value = 0;
   $("newPoSrp").value = 0;
-  $("newPoColor").value = "";
   renderPoDraftLines();
 }
 
@@ -806,9 +769,17 @@ async function handlePoImportFile(file) {
       const cPo = findC(["PO#", "PO NO", "PO_NO"]);
       const cCode = findC(["MODEL CODE", "EXACT_ITEM_CODE", "ITEM CODE", "SKU", "MODEL"]);
       const cMod = findC(["MODEL", "DESCRIPTION"]);
+      const cVar = findC(["VARIANT"]);
+      const cColor = findC(["COLOR"]);
+      const cCat = findC(["CATEGORY"]);
+      const cLine = findC(["LINE TYPE", "LINE_TYPE"]);
+      const cSrp = findC(["SRP"]);
+      const cRem = findC(["REMARKS", "REMARK"]);
+      const cExtra = findC(["EXTRA STATUS", "EXTRA_STATUS"]);
       const cQty = findC(["QTY", "QUANTITY"]);
       const cCost = findC(["UNIT COST", "COST", "DP"]);
       if (cCode === -1 || cQty === -1) throw new Error("Missing ITEM CODE or QTY columns.");
+      const cell = (row, idx) => idx > -1 ? sanitizeCellText(row[idx]) : "";
 
       let added = 0;
       for (let r = hdrIdx + 1; r < rows.length; r++) {
@@ -819,7 +790,20 @@ async function handlePoImportFile(file) {
         if (cPo > -1 && row[cPo] && !$("newPoNo").value.trim()) $("newPoNo").value = sanitizeCellText(row[cPo]).toUpperCase();
         const unitCost = cCost > -1 ? round2(parseCommaNumber(row[cCost])) : (state.skuCatalog[code]?.cost || 0);
         const model = (cMod > -1 && row[cMod]) ? sanitizeCellText(row[cMod]).toUpperCase() : (state.skuCatalog[code]?.grouped || code);
-        state.poDraftLines.push({ code, model, color: "", srp: state.skuCatalog[code]?.srp || 0, qty, unitCost });
+        const srpCell = cSrp > -1 ? round2(parseCommaNumber(row[cSrp])) : (state.skuCatalog[code]?.srp || 0);
+        state.poDraftLines.push({
+          code,
+          model,
+          variant: cell(row, cVar).toUpperCase(),
+          color: cell(row, cColor).toUpperCase(),
+          category: cell(row, cCat).toUpperCase(),
+          lineType: cell(row, cLine).toUpperCase(),
+          srp: Math.max(0, round2(srpCell)),
+          qty,
+          unitCost,
+          remarks: cell(row, cRem),
+          extraStatus: cell(row, cExtra).toUpperCase()
+        });
         added++;
       }
       renderPoDraftLines();
@@ -859,8 +843,11 @@ async function submitPoBatchToSupabase() {
       po_no: poNo,
       supplier,
       model_code: l.code,
+      variant: l.variant || "",
       model: l.model,
       color: l.color || "",
+      category: l.category || "",
+      line_type: l.lineType || "",
       srp: l.srp || 0,
       qty: l.qty,
       unit_cost: l.unitCost,
@@ -870,6 +857,8 @@ async function submitPoBatchToSupabase() {
       served_amt: 0,
       bal_amt: tot,
       status: "UNSERVED",
+      remarks: l.remarks || "",
+      extra_status: l.extraStatus || "",
       created_by: state.activeUser?.name || "STAFF",
       created_at_ms: baseTs + idx
     };
@@ -918,6 +907,10 @@ function openReceiveDrModal() {
   $("drQty").value = 1;
   $("drQty").readOnly = true;
   $("drUnitCost").value = 0;
+  $("drVariant").value = "";
+  $("drColor").value = "";
+  $("drSrp").value = 0;
+  $("drRemarks").value = "";
   $("drIsFoc").checked = false;
   $("drImeis").value = "";
   $("drImeiSection").classList.remove("hidden");
@@ -933,6 +926,10 @@ async function submitReceiveDrToSupabase() {
   const supplier = $("drSupplier").value.trim().toUpperCase() || "SAMSUNG";
   const code = $("drCode").value.trim().toUpperCase();
   const grouped = $("drGrouped").value.trim().toUpperCase() || code;
+  const variant = $("drVariant").value.trim().toUpperCase();
+  const color = $("drColor").value.trim().toUpperCase();
+  const unitSrp = Math.max(0, round2(Number($("drSrp").value) || 0));
+  const remarks = $("drRemarks").value.trim();
   const trackType = $("drTrackType").value;
   const isFoc = $("drIsFoc").checked;
   const unitCost = isFoc ? 0 : Math.max(0, round2(Number($("drUnitCost").value) || 0));
@@ -961,13 +958,17 @@ async function submitReceiveDrToSupabase() {
       dr_no: drNo,
       po_no: poNo,
       qty: 1,
-      model: code,
+      model: grouped || code,
+      variant,
+      color,
       imei,
       imei_key: normalizeImeiKey(imei),
       item_type: "SERIALIZED",
       is_foc: isFoc,
       unit_cost: unitCost,
       line_cost: unitCost,
+      line_srp: unitSrp,
+      remarks,
       exact_item_code: code,
       grouped_model_color: grouped,
       received_by: state.activeUser?.name || "STAFF",
@@ -987,13 +988,17 @@ async function submitReceiveDrToSupabase() {
       dr_no: drNo,
       po_no: poNo,
       qty,
-      model: code,
+      model: grouped || code,
+      variant,
+      color,
       imei: "",
       imei_key: "",
       item_type: "NON-SERIALIZED",
       is_foc: isFoc,
       unit_cost: unitCost,
       line_cost: round2(unitCost * qty),
+      line_srp: round2(unitSrp * qty),
+      remarks,
       exact_item_code: code,
       grouped_model_color: grouped,
       received_by: state.activeUser?.name || "STAFF",
@@ -1162,6 +1167,9 @@ async function initPoModule() {
     $("drSupplier").value = po.supplier;
     $("drCode").value = po.code;
     $("drGrouped").value = po.model;
+    $("drVariant").value = po.variant || "";
+    $("drColor").value = po.color || "";
+    $("drSrp").value = po.srp || 0;
     $("drUnitCost").value = po.unitCost;
     $("drQty").value = po.balQty;
   });

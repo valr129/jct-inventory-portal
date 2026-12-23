@@ -8,8 +8,8 @@ if (window.jctYearReady) window.jctYearReady.then(t => {
   if (lbl) lbl.textContent = t;
 }).catch(() => {});
 const CURRENT_PAGE_NAME = "POS Module";
-const CACHE_POS_SNAP_KEY = "JCT_CACHE_POS_SNAP_" + (window.JCT_YEAR || new Date().getFullYear());
-const CACHE_POS_CATALOG_KEY = "JCT_CACHE_POS_CATALOG_" + (window.JCT_YEAR || new Date().getFullYear());
+const CACHE_POS_SNAP_KEY = "JCT_CACHE_POS_SNAP_CLOUD_" + (window.JCT_YEAR || new Date().getFullYear());
+const CACHE_POS_CATALOG_KEY = "JCT_CACHE_POS_CATALOG_CLOUD_" + (window.JCT_YEAR || new Date().getFullYear());
 
 let MONTHS = monthLabels(window.JCT_YEAR || new Date().getFullYear());
 const FALLBACK_MOPS = [
@@ -1115,7 +1115,7 @@ async function fetchSupabaseRows(showToastMsg = false, silent = false) {
       const resolved = await window.jctYearReady;
       if (resolved) SUPABASE_TABLE = resolved;
     }
-    const rawData = await sbFetchAllPages(`${SUPABASE_TABLE}?select=*&order=sale_date.desc,created_at_ms.desc`, 60);
+    const rawData = await sbFetchAllPages(`${SUPABASE_TABLE}?select=*&order=sale_date.desc,created_at_ms.desc,id.desc`, 60);
     state.cloudRows = rawData.map(dbRowToClient).filter(Boolean).sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : (b.createdAtMs - a.createdAtMs)));
     if (!silent) await loadSupabaseConfigTables();
     persistPosSessionCache();
@@ -1133,7 +1133,7 @@ async function fetchSupabaseRows(showToastMsg = false, silent = false) {
   }
 }
 
-async function load2026DeliveryCatalog(forceSheetRefresh = false) {
+async function load2026DeliveryCatalog(forceRefresh = false) {
   $("catalogIcon")?.classList.add("spin");
   const imeiMap = Object.create(null);
   const skuMap = Object.create(null);
@@ -1162,7 +1162,7 @@ async function load2026DeliveryCatalog(forceSheetRefresh = false) {
     // Read through app_read (23_*.sql). The item master's direct PostgREST
     // SELECT is revoked, so the SKU list including default_cost is no longer
     // fetchable with the publishable key alone.
-    const masterRows = await sbFetchAllPages("pos_item_master?select=*&is_active=eq.true&order=exact_item_code.asc&limit=2000", 3);
+    const masterRows = await sbFetchAllPages("pos_item_master?select=*&is_active=eq.true&order=exact_item_code.asc,id.asc", 20);
     if (Array.isArray(masterRows)) {
       masterRows.forEach(m => {
         const code = String(m.exact_item_code || "").trim().toUpperCase();
@@ -1182,26 +1182,10 @@ async function load2026DeliveryCatalog(forceSheetRefresh = false) {
   } catch (_) {}
 
   try {
-    const url = forceSheetRefresh ? `${LOGISTICS_API_URL}?refresh=1` : LOGISTICS_API_URL;
-    const res = await fetch(url, { method: "GET", redirect: "follow" });
-    const logJson = await res.json();
-    const delivRows = Array.isArray(logJson?.delivRows) ? logJson.delivRows : [];
-    delivRows.forEach(r => {
-      const qty = Number(r[7]) || 0;
-      const lineSrp = Number(r[16]) || 0;
-      const unitSrp = qty > 1 && lineSrp > 0 ? round2(lineSrp / qty) : lineSrp;
-      const exactCode = String(r[18] || r[8] || "").toUpperCase();
-      const grouped = String(r[19] || r[8] || exactCode).toUpperCase();
-      const tType = String(r[12] || (qty <= 1 ? "SERIALIZED" : "NON-SERIALIZED")).toUpperCase();
-      addDeliveryEntry(exactCode, grouped, String(r[10] || "").toUpperCase(), String(r[11] || "").trim(), Number(r[14]) || Number(r[15]) || 0, unitSrp, String(r[4] || "").toUpperCase(), String(r[5] || ""), String(r[2] || "SAMSUNG").toUpperCase(), Number(r[13]) === 1, tType);
-    });
-  } catch (_) {}
-
-  try {
     // Oldest delivery applied first, newest last, so the latest purchase cost
     // wins the single skuMap slot. Reads through app_read (23_*.sql); a user
-    // without delivery access keeps the sheet-sourced price, as before.
-    const drRows = await sbFetchAllPages("deliveries_received?select=*&order=delivery_date.desc,created_at_ms.desc&limit=1000", 1);
+    // without delivery access keeps the item-master price.
+    const drRows = await sbFetchAllPages("deliveries_received?select=*&order=delivery_date.desc,created_at_ms.desc,id.desc", 50);
     if (Array.isArray(drRows)) {
       [...drRows].reverse().forEach(d => {
         const qty = Number(d.qty) || 1;
@@ -1228,7 +1212,7 @@ async function load2026DeliveryCatalog(forceSheetRefresh = false) {
   } catch (_) {}
 
   $("drCatalogText").textContent = `${fmtInt(Object.keys(imeiMap).length)} IMEIs • ${fmtInt(state.skuLookupList.length)} SKUs`;
-  if (forceSheetRefresh) toast(`Synced ${fmtInt(Object.keys(imeiMap).length)} DR IMEIs & ${fmtInt(state.skuLookupList.length)} SKUs!`);
+  if (forceRefresh) toast(`Synced ${fmtInt(Object.keys(imeiMap).length)} DR IMEIs & ${fmtInt(state.skuLookupList.length)} SKUs from Supabase!`);
   $("catalogIcon")?.classList.remove("spin");
 }
 

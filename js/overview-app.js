@@ -2,7 +2,7 @@
 // CONFIG — MODULE 1: OVERVIEW (PHASE 1 HARDENED & PROTOTYPE-SAFE)
 // =========================================================================
 const CURRENT_PAGE_NAME = "Overview Module";
-const CACHE_LOGISTICS_KEY = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.CACHE_LOGISTICS_KEY) || "JCT_CACHE_LOGISTICS_2026";
+const CACHE_LOGISTICS_KEY = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.CACHE_LOGISTICS_KEY) || "JCT_CACHE_CLOUD_STOCK_2026";
 const CACHE_OV_SNAP_KEY = "JCT_CACHE_OV_SNAP_" + (window.JCT_YEAR || new Date().getFullYear());
 
 let MONTHS = monthLabels(window.JCT_YEAR || new Date().getFullYear());
@@ -279,46 +279,30 @@ function persistOverviewCache() {
   } catch (_) {}
 }
 
-async function loadStandaloneLogistics(forceSheetRefresh = false) {
-  let sheetPo = [], sheetDeliv = [];
+async function loadStandaloneLogistics() {
+  let poData, drData;
   try {
-    const apiUrl = forceSheetRefresh ? `${LOGISTICS_API_URL}?refresh=1` : LOGISTICS_API_URL;
-    const res = await fetch(apiUrl, { method: "GET", redirect: "follow" });
-    if (res.ok) {
-      const json = await res.json();
-      sheetPo = Array.isArray(json?.poRows) ? json.poRows : [];
-      sheetDeliv = Array.isArray(json?.delivRows) ? json.delivRows : [];
-      try {
-        sessionStorage.setItem(CACHE_LOGISTICS_KEY, JSON.stringify({
-          ts: Date.now(),
-          poRows: sheetPo,
-          delivRows: sheetDeliv
-        }));
-      } catch (_) {}
-    }
-  } catch (_) {}
+    [poData, drData] = await Promise.all([
+      sbFetchAllPages("purchase_orders?select=*&order=po_date.desc,created_at_ms.desc,id.desc", 50),
+      sbFetchAllPages("deliveries_received?select=*&order=delivery_date.desc,created_at_ms.desc,id.desc", 50)
+    ]);
+  } catch (_) {
+    // A failed read must not wipe hydrated cache/state or look like an empty table.
+    return;
+  }
+  if (!Array.isArray(poData) || !Array.isArray(drData)) return;
 
-  let sbPo = [], sbDr = [];
+  state.poRows = poData.map(cloudPoRowToArray);
+  state.delivRows = drData.map(cloudDrRowToArray);
+
   try {
-    const [poData, drData] = await Promise.all([
-      sbFetchAllPages("purchase_orders?select=*&order=po_date.desc", 10).catch(() => []),
-      sbFetchAllPages("deliveries_received?select=*&order=delivery_date.desc", 10).catch(() => [])
-    ]);
-    sbPo = poData.map(p => [
-      p.po_date, p.month, p.branch, p.po_no, p.model_code, "", p.model || p.model_code, p.color || "",
-      p.category || "", p.line_type || "", p.srp || 0, p.qty || 0, p.unit_cost || 0, p.total_amt || 0,
-      p.served_qty || 0, p.bal_qty || 0
-    ]);
-    sbDr = drData.map(d => [
-      d.delivery_date, d.month, d.source_tab || "SAMSUNG", d.supplier || "SAMSUNG", d.branch,
-      d.dr_no, d.po_no || "", d.qty || 1, d.model || d.exact_item_code, d.variant || "", d.color || "",
-      d.imei || "", d.item_type || "SERIALIZED", d.is_foc ? 1 : 0, d.unit_cost || 0, d.line_cost || 0,
-      d.line_srp || 0, d.remarks || "", d.exact_item_code, d.grouped_model_color || d.model || d.exact_item_code
-    ]);
+    sessionStorage.setItem(CACHE_LOGISTICS_KEY, JSON.stringify({
+      ts: Date.now(),
+      source: "SUPABASE",
+      poRows: state.poRows,
+      delivRows: state.delivRows
+    }));
   } catch (_) {}
-
-  state.poRows = [...sbPo, ...sheetPo];
-  state.delivRows = [...sbDr, ...sheetDeliv];
 }
 
 function normalizeSalesRow(r) {
@@ -527,11 +511,11 @@ async function syncLive(showToastMsg = false) {
     const DSR_TABLE = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr";
     const [brData, salesRaw, trRaw, defRaw, eodRaw] = await Promise.all([
       sbFetch("pos_branches?select=name,sort_order&is_active=eq.true&order=sort_order.asc,name.asc").then(r => r.data).catch(() => null),
-      sbFetchAllPages(DSR_TABLE + "?select=*&status=neq.VOIDED&order=sale_date.desc,created_at_ms.desc", 50).catch(() => []),
-      sbFetchAllPages("stock_transfers?select=*&order=transfer_date.desc,created_at_ms.desc", 20).catch(() => []),
-      sbFetchAllPages("defective_units?select=*&order=reported_date.desc,created_at_ms.desc", 10).catch(() => []),
-      sbFetchAllPages("eod_reports?select=*&order=eod_date.desc,created_at_ms.desc", 10).catch(() => []),
-      loadStandaloneLogistics(showToastMsg)
+      sbFetchAllPages(DSR_TABLE + "?select=*&status=neq.VOIDED&order=sale_date.desc,created_at_ms.desc,id.desc", 50).catch(() => []),
+      sbFetchAllPages("stock_transfers?select=*&order=transfer_date.desc,created_at_ms.desc,id.desc", 20).catch(() => []),
+      sbFetchAllPages("defective_units?select=*&order=reported_date.desc,created_at_ms.desc,id.desc", 10).catch(() => []),
+      sbFetchAllPages("eod_reports?select=*&order=eod_date.desc,created_at_ms.desc,id.desc", 10).catch(() => []),
+      loadStandaloneLogistics()
     ]);
 
     if (Array.isArray(brData) && brData.length) {

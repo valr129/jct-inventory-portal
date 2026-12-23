@@ -2,8 +2,7 @@
 // CONFIG — MODULE 2: INVENTORY CONTROL (PHASE 1 HARDENED & PROTOTYPE-SAFE)
 // =========================================================================
 const CURRENT_PAGE_NAME = "Inventory Module";
-const CACHE_LOGISTICS_KEY = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.CACHE_LOGISTICS_KEY) || "JCT_CACHE_LOGISTICS_2026";
-const CACHE_INV_SNAP_KEY = "JCT_CACHE_INV_SNAP_" + (window.JCT_YEAR || new Date().getFullYear());
+const CACHE_INV_SNAP_KEY = "JCT_CACHE_INV_SNAP_CLOUD_" + (window.JCT_YEAR || new Date().getFullYear());
 
 const TAB_PERM_MAP = {
   soh:       ["inv_soh"],
@@ -34,7 +33,6 @@ const state = {
   accessTimeInMs: 0,
   heartbeatTimer: null,
   branches: [...FALLBACK_BRANCHES],
-  delivRows: [],
   sbDelivRows: [],
   salesRows: [],
   transfersRows: [],
@@ -301,11 +299,6 @@ function stampAccessTimeOut(useKeepalive = true) {
 // =========================================================================
 function hydrateFromCache() {
   try {
-    const logRaw = sessionStorage.getItem(CACHE_LOGISTICS_KEY);
-    if (logRaw) {
-      const logCache = JSON.parse(logRaw);
-      if (Array.isArray(logCache.delivRows)) state.delivRows = logCache.delivRows;
-    }
     const invRaw = sessionStorage.getItem(CACHE_INV_SNAP_KEY);
     if (invRaw) {
       const snap = JSON.parse(invRaw);
@@ -366,44 +359,23 @@ async function loadBranches() {
   } catch (_) {}
 }
 
-async function loadLogisticsDeliveries(forceSheetRefresh = false) {
-  const url = forceSheetRefresh ? `${LOGISTICS_API_URL}?refresh=1` : LOGISTICS_API_URL;
-  const res = await fetch(url, { method: "GET", redirect: "follow" });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const json = await res.json();
-  state.delivRows = Array.isArray(json?.delivRows) ? json.delivRows : [];
-  try {
-    const prev = JSON.parse(sessionStorage.getItem(CACHE_LOGISTICS_KEY) || "{}");
-    sessionStorage.setItem(CACHE_LOGISTICS_KEY, JSON.stringify({
-      ts: Date.now(),
-      poRows: prev.poRows || (Array.isArray(json?.poRows) ? json.poRows : []),
-      delivRows: state.delivRows
-    }));
-  } catch (_) {}
-}
-
 async function loadSupabaseTables() {
   if (window.jctYearReady) {
     try { await window.jctYearReady; } catch (_) {}
   }
   const DSR_TABLE = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr";
   const [salesRaw, trRaw, pcRaw, defRaw, sbDrRaw, imRaw] = await Promise.all([
-    sbFetchAllPages(DSR_TABLE + "?select=sale_date,branch,brand,model,grouped_model,qty,imei,imei_key,track_mode,doc_type,status&status=neq.VOIDED&order=sale_date.asc,created_at_ms.asc", 50).catch(() => []),
-    sbFetchAllPages("stock_transfers?select=*&order=transfer_date.asc,created_at_ms.asc", 20).catch(() => []),
-    sbFetchAllPages("physical_counts?select=*&order=count_date.desc,created_at_ms.desc", 20).catch(() => []),
-    sbFetchAllPages("defective_units?select=*&order=reported_date.desc,created_at_ms.desc", 10).catch(() => []),
-    sbFetchAllPages("deliveries_received?select=*&order=delivery_date.asc", 20).catch(() => []),
-    sbFetchAllPages("pos_item_master?select=*&is_active=eq.true&order=exact_item_code.asc", 10).catch(() => [])
+    sbFetchAllPages(DSR_TABLE + "?select=sale_date,branch,brand,model,grouped_model,qty,imei,imei_key,track_mode,doc_type,status&status=neq.VOIDED&order=sale_date.asc,created_at_ms.asc,id.asc", 50).catch(() => []),
+    sbFetchAllPages("stock_transfers?select=*&order=transfer_date.asc,created_at_ms.asc,id.asc", 20).catch(() => []),
+    sbFetchAllPages("physical_counts?select=*&order=count_date.desc,created_at_ms.desc,id.desc", 20).catch(() => []),
+    sbFetchAllPages("defective_units?select=*&order=reported_date.desc,created_at_ms.desc,id.desc", 10).catch(() => []),
+    sbFetchAllPages("deliveries_received?select=*&order=delivery_date.asc,created_at_ms.asc,id.asc", 50).catch(() => []),
+    sbFetchAllPages("pos_item_master?select=*&is_active=eq.true&order=exact_item_code.asc,id.asc", 10).catch(() => [])
   ]);
 
   state.itemMasterRows = Array.isArray(imRaw) ? imRaw : [];
 
-  state.sbDelivRows = sbDrRaw.map(d => [
-    d.delivery_date, d.month, d.source_tab || "SAMSUNG", d.supplier || "SAMSUNG", d.branch,
-    d.dr_no, d.po_no || "", d.qty || 1, d.model || d.exact_item_code, d.variant || "", d.color || "",
-    d.imei || "", d.item_type || "SERIALIZED", d.is_foc ? 1 : 0, d.unit_cost || 0, d.line_cost || 0,
-    d.line_srp || 0, d.remarks || "", d.exact_item_code, d.grouped_model_color || d.model || d.exact_item_code
-  ]);
+  state.sbDelivRows = sbDrRaw.map(cloudDrRowToArray);
 
   state.salesRows = salesRaw.map(r => {
     const qty = r.qty !== null && r.qty !== undefined && r.qty !== "" ? Number(r.qty) : 1;
@@ -495,7 +467,7 @@ function buildSkuLookupCatalog() {
     };
   });
 
-  const allDelivs = [...state.delivRows, ...state.sbDelivRows];
+  const allDelivs = state.sbDelivRows;
   allDelivs.forEach(r => {
     if (!Array.isArray(r) || !r[0]) return;
     const code = String(r[18] || r[8] || "").trim().toUpperCase();
@@ -647,7 +619,7 @@ function computeSystemSohSnapshot(startDate = "", endDate = "") {
 
   const seenDrImeis = new Set();
   const inStockSerials = [];
-  const allDelivRows = [...state.delivRows, ...state.sbDelivRows];
+  const allDelivRows = state.sbDelivRows;
 
   allDelivRows.forEach(r => {
     if (!Array.isArray(r) || !r[0]) return;
@@ -766,7 +738,7 @@ async function syncAllInventory(forceRefresh = false) {
   setPill("syncing", "Syncing Live Inventory...");
 
   try {
-    await Promise.all([loadBranches(), loadLogisticsDeliveries(forceRefresh), loadSupabaseTables()]);
+    await Promise.all([loadBranches(), loadSupabaseTables()]);
     persistInventoryCache();
     buildSkuLookupCatalog();
     const snap = computeSystemSohSnapshot("", "");

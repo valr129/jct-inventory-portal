@@ -9,8 +9,7 @@ const JCT_ENV = (() => {
     if (window.JCT_CONFIG && typeof window.JCT_CONFIG === "object") {
       return {
         SUPABASE_URL: window.JCT_CONFIG.SUPABASE_URL,
-        SUPABASE_KEY: window.JCT_CONFIG.SUPABASE_KEY,
-        LOGISTICS_API_URL: window.JCT_CONFIG.LOGISTICS_API_URL
+        SUPABASE_KEY: window.JCT_CONFIG.SUPABASE_KEY
       };
     }
   } catch (_) {}
@@ -19,7 +18,6 @@ const JCT_ENV = (() => {
 
 const SUPABASE_URL = (JCT_ENV && JCT_ENV.SUPABASE_URL) || "https://pomqrlmmytveiyxpvjxw.supabase.co";
 const SUPABASE_KEY = (JCT_ENV && JCT_ENV.SUPABASE_KEY) || "sb_publishable_KC3jp6hfDwN32aOcfIS2YQ_Lw57ewU4";
-const LOGISTICS_API_URL = (JCT_ENV && JCT_ENV.LOGISTICS_API_URL) || "https://script.google.com/macros/s/AKfycbzJpqXpLcKu2Z-kNCGiH0dZ9bpbmqa_OIQ2cEPxcP2p9cfoFwxGb-C1c-M40W8YZ0oCxA/exec";
 
 // ---- Storage keys ----
 const SESSION_STORAGE_KEY = "TM_POS_USER_SESSION_2026";
@@ -35,7 +33,9 @@ window.JCT_DSR_TABLE = window.JCT_CONFIG?.DSR_TABLE || "dsr";
 
 // ---- Namespaced shared defaults ----
 window.JCT_DEFAULTS = {
-  CACHE_LOGISTICS_KEY: "JCT_CACHE_LOGISTICS_2026",
+  // Versioned cache key: old sessions that still hold Google Sheet rows are
+  // ignored now that Supabase is the only source of stock rows.
+  CACHE_LOGISTICS_KEY: "JCT_CACHE_CLOUD_STOCK_2026",
   BRANCHES: ["SES MEGA", "SES GC", "AYALA", "SES CALOOCAN", "TMEI MEGA", "TMEI GC", "ONLINE", "SPS SAN PEDRO"],
   MOPS: ["CASH", "CREDIT CARD", "DEBIT CARD", "GCASH", "MAYA", "QRPH", "HOME CREDIT", "SALMON / BILLEASE", "BANK TRANSFER", "CHECK / VOUCHER", "FREEBIE / 0 TENDER"],
   BRANDS: ["SAMSUNG CLPHONES", "SAMSUNG TABLETS", "SAMSUNG WEARABLES", "SAMSUNG ACCS", "SAMSUNG CARE+", "PRE-ORDER", "MULTI-BRAND", "FREEBIE / FOC", "COLLECTION / AR"]
@@ -75,6 +75,77 @@ function isValidHref(href) {
 }
 function isExternalHref(href) {
   return /^(https?:)?\/\//i.test(String(href ?? "").trim());
+}
+
+// =========================================================================
+// CLOUD LOGISTICS ROW ADAPTERS
+// -------------------------------------------------------------------------
+// Home, Overview, Inventory and Purchase Order render PO/DR figures from the
+// fixed column positions the legacy stock sheets used. Supabase is now the
+// only source, so these adapters translate Supabase objects into that same
+// positional layout. Keep the order stable: consumers read by index.
+//   PO: 21 columns (0-20), DR: 20 columns (0-19).
+// =========================================================================
+function cloudPoRowToArray(p) {
+  const qty = Number(p?.qty) || 0;
+  const unitCost = Number(p?.unit_cost) || 0;
+  const servedQty = Number(p?.served_qty) || 0;
+  const balQty = (p?.bal_qty !== null && p?.bal_qty !== undefined && p?.bal_qty !== "")
+    ? Number(p.bal_qty)
+    : Math.max(0, qty - servedQty);
+  return [
+    p?.po_date || "",
+    p?.month || monthFromYmd(p?.po_date),
+    p?.branch || "",
+    p?.po_no || "",
+    p?.model_code || "",
+    p?.variant || "",
+    p?.model || p?.model_code || "",
+    p?.color || "",
+    p?.category || "",
+    p?.line_type || "",
+    Number(p?.srp) || 0,
+    qty,
+    unitCost,
+    Number(p?.total_amt) || round2(qty * unitCost),
+    servedQty,
+    balQty,
+    (p?.served_amt !== null && p?.served_amt !== undefined && p?.served_amt !== "")
+      ? Number(p.served_amt)
+      : round2(servedQty * unitCost),
+    (p?.bal_amt !== null && p?.bal_amt !== undefined && p?.bal_amt !== "")
+      ? Number(p.bal_amt)
+      : round2(balQty * unitCost),
+    String(p?.status || (balQty <= 0 ? "FULLY SERVED" : "UNSERVED")).trim().toUpperCase(),
+    p?.remarks || "",
+    p?.extra_status || ""
+  ];
+}
+
+function cloudDrRowToArray(d) {
+  const qty = (d?.qty !== null && d?.qty !== undefined && d?.qty !== "") ? Number(d.qty) : 1;
+  return [
+    d?.delivery_date || "",
+    d?.month || monthFromYmd(d?.delivery_date),
+    d?.source_tab || "SAMSUNG",
+    d?.supplier || "SAMSUNG",
+    d?.branch || "",
+    d?.dr_no || "",
+    d?.po_no || "",
+    qty,
+    d?.model || d?.exact_item_code || "",
+    d?.variant || "",
+    d?.color || "",
+    d?.imei || "",
+    d?.item_type || "SERIALIZED",
+    d?.is_foc ? 1 : 0,
+    Number(d?.unit_cost) || 0,
+    Number(d?.line_cost) || 0,
+    Number(d?.line_srp) || 0,
+    d?.remarks || "",
+    d?.exact_item_code || d?.model || "",
+    d?.grouped_model_color || d?.model || d?.exact_item_code || ""
+  ];
 }
 
 const emptyRow = (cols, msg = "No matching records.") =>

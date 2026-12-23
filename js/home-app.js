@@ -2,7 +2,7 @@
 // CONFIG — HOME COMMAND HUB (PHASE 1 HARDENED & PROTOTYPE-SAFE)
 // =========================================================================
 const CURRENT_PAGE_NAME = "Home Command Hub";
-const CACHE_LOGISTICS_KEY = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.CACHE_LOGISTICS_KEY) || "JCT_CACHE_LOGISTICS_2026";
+const CACHE_LOGISTICS_KEY = (window.JCT_DEFAULTS && window.JCT_DEFAULTS.CACHE_LOGISTICS_KEY) || "JCT_CACHE_CLOUD_STOCK_2026";
 const CACHE_HOME_SNAP_KEY = "JCT_CACHE_HOME_SNAP_" + (window.JCT_YEAR || new Date().getFullYear());
 const LOCAL_LINKS_FALLBACK_KEY = "JCT_PORTAL_LINKS_5MOD_" + (window.JCT_YEAR || new Date().getFullYear());
 
@@ -508,7 +508,7 @@ async function loadSalesAndInventoryAdjustments() {
   try {
     await window.jctYearReady;
     const DSR_TABLE = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr";
-    const rows = await sbFetchAllPages(DSR_TABLE + "?select=sale_date,month,branch,brand,model,grouped_model,qty,tender_amount,imei,imei_key,si,fl,track_mode,doc_type,status&status=neq.VOIDED&order=sale_date.asc,created_at_ms.asc", 50);
+    const rows = await sbFetchAllPages(DSR_TABLE + "?select=sale_date,month,branch,brand,model,grouped_model,qty,tender_amount,imei,imei_key,si,fl,track_mode,doc_type,status&status=neq.VOIDED&order=sale_date.asc,created_at_ms.asc,id.asc", 50);
     state.salesRows = rows.map(r => {
       const qty = r.qty !== null && r.qty !== undefined && r.qty !== "" ? Number(r.qty) : 1;
       const track = String(r.track_mode || "").toUpperCase();
@@ -541,7 +541,7 @@ async function loadSalesAndInventoryAdjustments() {
   } catch (_) {}
 
   try {
-    state.allTransfers = await sbFetchAllPages("stock_transfers?select=*&order=transfer_date.asc,created_at_ms.asc", 20);
+    state.allTransfers = await sbFetchAllPages("stock_transfers?select=*&order=transfer_date.asc,created_at_ms.asc,id.asc", 20);
     state.transfersRows = state.allTransfers.filter(t => String(t.status || "").toUpperCase() === "COMPLETED");
   } catch (_) {
     state.allTransfers = [];
@@ -549,7 +549,7 @@ async function loadSalesAndInventoryAdjustments() {
   }
 
   try {
-    state.defectiveRows = await sbFetchAllPages("defective_units?select=*&status=neq.RESOLVED&order=reported_date.desc", 10);
+    state.defectiveRows = await sbFetchAllPages("defective_units?select=*&status=neq.RESOLVED&order=reported_date.desc,id.desc", 10);
   } catch (_) {
     state.defectiveRows = [];
   }
@@ -617,48 +617,33 @@ async function loadPortalLinks() {
   state.portalLinks = [...fiveModules, ...sops];
 }
 
-async function loadStandaloneLogistics(forceSheetRefresh = false) {
+async function loadStandaloneLogistics() {
   if (!state.stockIndexBuilt) $("stockSyncText").textContent = "Syncing PO & DR Stock...";
-  let sheetPo = [], sheetDeliv = [], itemMasterRows = [];
+  let poData, drData;
   try {
-    const apiUrl = forceSheetRefresh ? `${LOGISTICS_API_URL}?refresh=1` : LOGISTICS_API_URL;
-    const res = await fetch(apiUrl, { method: "GET", redirect: "follow" });
-    if (res.ok) {
-      const json = await res.json();
-      sheetPo = Array.isArray(json?.poRows) ? json.poRows : [];
-      sheetDeliv = Array.isArray(json?.delivRows) ? json.delivRows : [];
-      itemMasterRows = Array.isArray(json?.itemMasterRows) ? json.itemMasterRows : [];
-    }
-  } catch (_) {}
+    [poData, drData] = await Promise.all([
+      sbFetchAllPages("purchase_orders?select=*&order=po_date.desc,created_at_ms.desc,id.desc", 50),
+      sbFetchAllPages("deliveries_received?select=*&order=delivery_date.desc,created_at_ms.desc,id.desc", 50)
+    ]);
+  } catch (_) {
+    // A failed read must not wipe hydrated cache/state or look like an empty table.
+    $("stockSyncText").textContent = "Sync failed - showing cached stock";
+    return;
+  }
+  if (!Array.isArray(poData) || !Array.isArray(drData)) {
+    $("stockSyncText").textContent = "Sync failed - showing cached stock";
+    return;
+  }
 
-  let sbPo = [], sbDr = [];
-  try {
-    const [poData, drData] = await Promise.all([
-      sbFetchAllPages("purchase_orders?select=*&order=po_date.desc", 10).catch(() => []),
-      sbFetchAllPages("deliveries_received?select=*&order=delivery_date.desc", 10).catch(() => [])
-    ]);
-    sbPo = poData.map(p => [
-      p.po_date, p.month, p.branch, p.po_no, p.model_code, "", p.model || p.model_code, p.color || "",
-      p.category || "", p.line_type || "", p.srp || 0, p.qty || 0, p.unit_cost || 0, p.total_amt || 0,
-      p.served_qty || 0, p.bal_qty || 0
-    ]);
-    sbDr = drData.map(d => [
-      d.delivery_date, d.month, d.source_tab || "SAMSUNG", d.supplier || "SAMSUNG", d.branch,
-      d.dr_no, d.po_no || "", d.qty || 1, d.model || d.exact_item_code, d.variant || "", d.color || "",
-      d.imei || "", d.item_type || "SERIALIZED", d.is_foc ? 1 : 0, d.unit_cost || 0, d.line_cost || 0,
-      d.line_srp || 0, d.remarks || "", d.exact_item_code, d.grouped_model_color || d.model || d.exact_item_code
-    ]);
-  } catch (_) {}
-
-  state.poRows = [...sbPo, ...sheetPo];
-  state.delivRows = [...sbDr, ...sheetDeliv];
+  state.poRows = poData.map(cloudPoRowToArray);
+  state.delivRows = drData.map(cloudDrRowToArray);
 
   try {
     sessionStorage.setItem(CACHE_LOGISTICS_KEY, JSON.stringify({
       ts: Date.now(),
+      source: "SUPABASE",
       poRows: state.poRows,
-      delivRows: state.delivRows,
-      itemMasterRows
+      delivRows: state.delivRows
     }));
   } catch (_) {}
 
@@ -857,7 +842,7 @@ async function refreshEverything(forceRefresh = false) {
       loadSalesAndInventoryAdjustments(),
       loadAnnouncements(),
       loadPortalLinks(),
-      loadStandaloneLogistics(forceRefresh),
+      loadStandaloneLogistics(),
       window.JCTPinReset ? window.JCTPinReset.loadPendingForAdmin(state.activeUser) : Promise.resolve()
     ]);
     if (isAdminOrExecutive(state.activeUser)) await loadMonitorAndCheckinBoard(true);
@@ -1695,7 +1680,7 @@ async function loadMonitorAndCheckinBoard(silent = false) {
   if (!silent) $("logsSpinIcon")?.classList.add("spin");
   try {
     const secureLogs = await sbListAccessLogs(2000);
-    state.accessLogs = secureLogs || await sbFetchAllPages("site_access_logs?select=*&order=time_in.desc", 15);
+    state.accessLogs = secureLogs || await sbFetchAllPages("site_access_logs?select=*&order=time_in.desc,id.desc", 15);
     renderBranchCheckinBoard();
     renderMonitorModal();
   } catch (err) {

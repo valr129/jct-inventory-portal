@@ -275,7 +275,7 @@ function getTableSchemas() {
       label: `POS Transactions (${DSR_KEY})`,
       desc: "All Sales Invoices, Reservation Slips, Collections / AR, and Sales Returns.",
       pk: "id", pkType: "text", idPrefix: "cdsr",
-      orderBy: "sale_date.desc,created_at_ms.desc",
+      orderBy: "sale_date.desc,created_at_ms.desc,id.desc",
       allowCreate: true, allowDelete: true,
       extraFilterField: "doc_type",
       extraFilterOptions: ["ALL", "RESERVATION SLIP", "COLLECTION / AR", "SALES INVOICE", "SALES RETURN"],
@@ -305,7 +305,7 @@ function getTableSchemas() {
       label: "Stock Transfers (3-Step)",
       desc: "Inter-branch stock transfers (PENDING_APPROVAL → IN_TRANSIT → COMPLETED / REJECTED).",
       pk: "id", pkType: "text", idPrefix: "tr",
-      orderBy: "transfer_date.desc,created_at_ms.desc",
+      orderBy: "transfer_date.desc,created_at_ms.desc,id.desc",
       allowCreate: true, allowDelete: true,
       extraFilterField: "status",
       extraFilterOptions: ["ALL", "PENDING_APPROVAL", "IN_TRANSIT", "COMPLETED", "REJECTED"],
@@ -332,7 +332,7 @@ function getTableSchemas() {
       label: "Physical Counts (P.Count)",
       desc: "Physical count entries used for P.Count vs. SOH reconciliation.",
       pk: "id", pkType: "text", idPrefix: "pc",
-      orderBy: "count_date.desc,created_at_ms.desc",
+      orderBy: "count_date.desc,created_at_ms.desc,id.desc",
       allowCreate: true, allowDelete: true,
       extraFilterField: "branch",
       extraFilterOptions: () => ["ALL", ...state.branches],
@@ -354,7 +354,7 @@ function getTableSchemas() {
       label: "Defective / RMA Units",
       desc: "Defective and RMA units isolated from sellable SOH.",
       pk: "id", pkType: "text", idPrefix: "def",
-      orderBy: "reported_date.desc,created_at_ms.desc",
+      orderBy: "reported_date.desc,created_at_ms.desc,id.desc",
       allowCreate: true, allowDelete: true,
       extraFilterField: "status",
       extraFilterOptions: ["ALL", "DEFECTIVE - ON HAND", "SENT TO SERVICE / RMA", "RESOLVED"],
@@ -376,23 +376,34 @@ function getTableSchemas() {
       label: "Purchase Orders (SQL)",
       desc: "Purchase orders encoded directly in the portal (auto-recalculates balances).",
       pk: "id", pkType: "text", idPrefix: "po",
-      orderBy: "po_date.desc,created_at_ms.desc",
+      orderBy: "po_date.desc,created_at_ms.desc,id.desc",
       allowCreate: true, allowDelete: true,
       extraFilterField: "status",
-      extraFilterOptions: ["ALL", "UNSERVED", "PARTIALLY SERVED", "FULLY SERVED"],
+      extraFilterOptions: ["ALL", "UNSERVED", "PARTIALLY SERVED", "FULLY SERVED", "DISCONTINUED"],
       columns: [
-        { key: "txn_ref",    label: "Txn Ref #",   type: "text",   upper: true, required: true, defaultVal: () => generateUniqueRef("PO"), width: "w-44" },
-        { key: "po_date",    label: "PO Date",     type: "date",   required: true, defaultVal: () => getManilaTodayStr(), width: "w-32" },
-        { key: "branch",     label: "Branch",      type: "select", options: branchOpts, defaultVal: () => state.branches[0] || "SES MEGA", width: "w-32" },
-        { key: "po_no",      label: "PO #",        type: "text",   upper: true, required: true, width: "w-32" },
-        { key: "supplier",   label: "Supplier",    type: "text",   upper: true, defaultVal: () => "SAMSUNG", width: "w-32" },
-        { key: "model_code", label: "Exact Code",  type: "text",   upper: true, required: true, width: "w-36" },
-        { key: "model",      label: "Model",       type: "text",   upper: true, width: "w-36" },
-        { key: "qty",        label: "PO Qty",      type: "number", step: "1", defaultVal: () => 1, width: "w-20" },
-        { key: "served_qty", label: "Served",      type: "number", step: "1", defaultVal: () => 0, width: "w-20" },
-        { key: "bal_qty",    label: "Bal Qty",     type: "number", step: "1", defaultVal: () => 1, width: "w-20" },
-        { key: "unit_cost",  label: "Unit Cost",   type: "number", step: "0.01", defaultVal: () => 0, width: "w-28" },
-        { key: "status",     label: "Status",      type: "select", options: () => ["UNSERVED", "PARTIALLY SERVED", "FULLY SERVED"], defaultVal: () => "UNSERVED", width: "w-36" }
+        { key: "txn_ref",      label: "Txn Ref #",   type: "text",     upper: true, required: true, defaultVal: () => generateUniqueRef("PO"), width: "w-44" },
+        { key: "po_date",      label: "PO Date",     type: "date",     required: true, defaultVal: () => getManilaTodayStr(), width: "w-32" },
+        { key: "month",        label: "Month",       type: "readonly", width: "w-28" },
+        { key: "branch",       label: "Branch",      type: "select",   options: branchOpts, defaultVal: () => state.branches[0] || "SES MEGA", width: "w-32" },
+        { key: "po_no",        label: "PO #",        type: "text",     upper: true, required: true, width: "w-32" },
+        { key: "supplier",     label: "Supplier",    type: "text",     upper: true, defaultVal: () => "SAMSUNG", width: "w-32" },
+        { key: "model_code",   label: "Exact Code",  type: "text",     upper: true, required: true, width: "w-36" },
+        { key: "variant",      label: "Variant",     type: "text",     upper: true, width: "w-36" },
+        { key: "model",        label: "Model",       type: "text",     upper: true, width: "w-44" },
+        { key: "color",        label: "Color",       type: "text",     upper: true, width: "w-28" },
+        { key: "category",     label: "Category",    type: "text",     upper: true, width: "w-36" },
+        { key: "line_type",    label: "Line Type",   type: "text",     upper: true, width: "w-36" },
+        { key: "srp",          label: "SRP",         type: "number",   step: "0.01", defaultVal: () => 0, width: "w-28" },
+        { key: "qty",          label: "PO Qty",      type: "number",   step: "1", defaultVal: () => 1, width: "w-20" },
+        { key: "unit_cost",    label: "Unit Cost",   type: "number",   step: "0.01", defaultVal: () => 0, width: "w-28" },
+        { key: "total_amt",    label: "Total Amt",   type: "number",   step: "0.01", defaultVal: () => 0, width: "w-28" },
+        { key: "served_qty",   label: "Served",      type: "number",   step: "1", defaultVal: () => 0, width: "w-20" },
+        { key: "bal_qty",      label: "Bal Qty",     type: "number",   step: "1", defaultVal: () => 1, width: "w-20" },
+        { key: "served_amt",   label: "Served Amt",  type: "number",   step: "0.01", defaultVal: () => 0, width: "w-28" },
+        { key: "bal_amt",      label: "Bal Amt",     type: "number",   step: "0.01", defaultVal: () => 0, width: "w-28" },
+        { key: "status",       label: "Status",      type: "select",   options: () => ["UNSERVED", "PARTIALLY SERVED", "FULLY SERVED", "DISCONTINUED"], defaultVal: () => "UNSERVED", width: "w-36" },
+        { key: "remarks",      label: "Remarks",     type: "text",     width: "w-44" },
+        { key: "extra_status", label: "Extra Status",type: "text",     upper: true, width: "w-28" }
       ]
     },
     deliveries_received: {
@@ -400,25 +411,32 @@ function getTableSchemas() {
       label: "Deliveries Received (SQL)",
       desc: "Supplier deliveries received via portal Module 3.",
       pk: "id", pkType: "text", idPrefix: "dr",
-      orderBy: "delivery_date.desc,created_at_ms.desc",
+      orderBy: "delivery_date.desc,created_at_ms.desc,id.desc",
       allowCreate: true, allowDelete: true,
       extraFilterField: "branch",
       extraFilterOptions: () => ["ALL", ...state.branches],
       columns: [
-        { key: "txn_ref",             label: "Txn Ref #",   type: "text",    upper: true, required: true, defaultVal: () => generateUniqueRef("DR"), width: "w-44" },
-        { key: "delivery_date",       label: "DR Date",     type: "date",    required: true, defaultVal: () => getManilaTodayStr(), width: "w-32" },
-        { key: "branch",              label: "Branch",      type: "select",  options: branchOpts, defaultVal: () => state.branches[0] || "SES MEGA", width: "w-32" },
-        { key: "dr_no",               label: "DR #",        type: "text",    upper: true, required: true, width: "w-32" },
-        { key: "po_no",               label: "PO #",        type: "text",    upper: true, width: "w-32" },
-        { key: "supplier",            label: "Supplier",    type: "text",    upper: true, defaultVal: () => "SAMSUNG", width: "w-32" },
-        { key: "exact_item_code",     label: "Exact Code",  type: "text",    upper: true, required: true, width: "w-36" },
-        { key: "grouped_model_color", label: "Model+Color", type: "text",    upper: true, width: "w-40" },
-        { key: "imei",                label: "IMEI/Serial", type: "text",    upper: true, width: "w-36" },
-        { key: "item_type",           label: "Type",        type: "select",  options: () => ["SERIALIZED", "NON-SERIALIZED"], defaultVal: () => "SERIALIZED", width: "w-36" },
-        { key: "qty",                 label: "Qty",         type: "number",  step: "1", defaultVal: () => 1, width: "w-20" },
-        { key: "unit_cost",           label: "Unit Cost",   type: "number",  step: "0.01", defaultVal: () => 0, width: "w-28" },
-        { key: "line_cost",           label: "Line Cost",   type: "number",  step: "0.01", defaultVal: () => 0, width: "w-28" },
-        { key: "is_foc",              label: "FOC",         type: "boolean", defaultVal: () => false, width: "w-20" }
+        { key: "txn_ref",             label: "Txn Ref #",   type: "text",     upper: true, required: true, defaultVal: () => generateUniqueRef("DR"), width: "w-44" },
+        { key: "delivery_date",       label: "DR Date",     type: "date",     required: true, defaultVal: () => getManilaTodayStr(), width: "w-32" },
+        { key: "month",               label: "Month",       type: "readonly", width: "w-28" },
+        { key: "source_tab",          label: "Source Tab",  type: "text",     upper: true, defaultVal: () => "SAMSUNG", width: "w-32" },
+        { key: "supplier",            label: "Supplier",    type: "text",     upper: true, defaultVal: () => "SAMSUNG", width: "w-32" },
+        { key: "branch",              label: "Branch",      type: "select",   options: branchOpts, defaultVal: () => state.branches[0] || "SES MEGA", width: "w-32" },
+        { key: "dr_no",               label: "DR #",        type: "text",     upper: true, required: true, width: "w-32" },
+        { key: "po_no",               label: "PO #",        type: "text",     upper: true, width: "w-32" },
+        { key: "qty",                 label: "Qty",         type: "number",   step: "1", defaultVal: () => 1, width: "w-20" },
+        { key: "model",               label: "Model",       type: "text",     upper: true, width: "w-44" },
+        { key: "variant",             label: "Variant",     type: "text",     upper: true, width: "w-36" },
+        { key: "color",               label: "Color",       type: "text",     upper: true, width: "w-28" },
+        { key: "imei",                label: "IMEI/Serial", type: "text",     upper: true, width: "w-36" },
+        { key: "item_type",           label: "Type",        type: "select",   options: () => ["SERIALIZED", "NON-SERIALIZED"], defaultVal: () => "SERIALIZED", width: "w-36" },
+        { key: "is_foc",              label: "FOC",         type: "boolean",  defaultVal: () => false, width: "w-20" },
+        { key: "unit_cost",           label: "Unit Cost",   type: "number",   step: "0.01", defaultVal: () => 0, width: "w-28" },
+        { key: "line_cost",           label: "Line Cost",   type: "number",   step: "0.01", defaultVal: () => 0, width: "w-28" },
+        { key: "line_srp",            label: "Line SRP",    type: "number",   step: "0.01", defaultVal: () => 0, width: "w-28" },
+        { key: "remarks",             label: "Remarks",     type: "text",     width: "w-44" },
+        { key: "exact_item_code",     label: "Exact Code",  type: "text",     upper: true, required: true, width: "w-36" },
+        { key: "grouped_model_color", label: "Model+Color", type: "text",     upper: true, width: "w-40" }
       ]
     },
     eod_reports: {
@@ -426,7 +444,7 @@ function getTableSchemas() {
       label: "EOD Shift Close (eod_reports)",
       desc: "End-of-Day shift close & cash drawer Z-Reading submissions across branches.",
       pk: "id", pkType: "text", idPrefix: "eod",
-      orderBy: "eod_date.desc,created_at_ms.desc",
+      orderBy: "eod_date.desc,created_at_ms.desc,id.desc",
       allowCreate: false, allowDelete: true,
       extraFilterField: "branch",
       extraFilterOptions: () => ["ALL", ...state.branches],
@@ -469,7 +487,7 @@ function getTableSchemas() {
       group: "2. Users, Branches & Dropdowns",
       label: "Item Master (Non-Ser SKUs)",
       desc: "Non-serialized units, freebies, accessories & Care+ plans for the searchable Exact Item Code dropdown.",
-      pk: "id", pkType: "serial", orderBy: "exact_item_code.asc",
+      pk: "id", pkType: "serial", orderBy: "exact_item_code.asc,id.asc",
       allowCreate: true, allowDelete: true,
       extraFilterField: "track_type",
       extraFilterOptions: ["ALL", "NON-SERIALIZED", "SERIALIZED", "CARE_PLUS"],
@@ -1392,12 +1410,13 @@ async function submitRowModal() {
       } else if (state.activeTableKey === "deliveries_received") {
         payload.month = monthFromYmd(payload.delivery_date);
         payload.imei_key = String(payload.imei || "").replace(/[^A-Z0-9]/g, "");
-        payload.model = payload.exact_item_code;
+        payload.model = payload.model || payload.exact_item_code;
         payload.received_by = state.activeUser?.name || "ADMIN";
       }
       await sbInsertRows(state.activeTableKey, [payload]);
     } else {
       if (state.activeTableKey === "purchase_orders") {
+        if (payload.po_date) payload.month = monthFromYmd(payload.po_date);
         const qty = Math.max(0, Number(payload.qty) || 0);
         const served = Math.min(Math.max(0, Number(payload.served_qty) || 0), qty);
         const cost = Math.max(0, Number(payload.unit_cost) || 0);
@@ -1406,6 +1425,10 @@ async function submitRowModal() {
         payload.total_amt = round2(qty * cost);
         payload.served_amt = round2(served * cost);
         payload.bal_amt = round2(bal * cost);
+      } else if (state.activeTableKey === "deliveries_received") {
+        if (payload.delivery_date) payload.month = monthFromYmd(payload.delivery_date);
+        if ("imei" in payload) payload.imei_key = String(payload.imei || "").replace(/[^A-Z0-9]/g, "");
+        if ("model" in payload && !payload.model) payload.model = payload.exact_item_code || "";
       }
       await sbWriteRow(state.activeTableKey, state.modalPk, payload);
     }

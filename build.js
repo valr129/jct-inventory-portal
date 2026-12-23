@@ -4,13 +4,13 @@
 // Reads environment variables and generates jct-config.js which sets
 // window.JCT_CONFIG before jct-shared.js loads.
 // Run: node build.js
-// Required env vars: SUPABASE_URL, SUPABASE_KEY, LOGISTICS_API_URL
+// Required env vars: SUPABASE_URL, SUPABASE_KEY
 // =============================================================================
 
 const fs = require("fs");
 const path = require("path");
 
-const requiredEnv = ["SUPABASE_URL", "SUPABASE_KEY", "LOGISTICS_API_URL"];
+const requiredEnv = ["SUPABASE_URL", "SUPABASE_KEY"];
 const missing = requiredEnv.filter(k => !process.env[k]);
 
 if (missing.length > 0) {
@@ -21,8 +21,7 @@ if (missing.length > 0) {
 
 const config = {
   SUPABASE_URL: process.env.SUPABASE_URL,
-  SUPABASE_KEY: process.env.SUPABASE_KEY,
-  LOGISTICS_API_URL: process.env.LOGISTICS_API_URL
+  SUPABASE_KEY: process.env.SUPABASE_KEY
 };
 if (process.env.YEAR) config.YEAR = Number(process.env.YEAR);
 if (process.env.DSR_TABLE) config.DSR_TABLE = process.env.DSR_TABLE;
@@ -40,6 +39,5 @@ fs.writeFileSync(outPath, configJs);
 console.log(`✅ Generated ${outPath}`);
 console.log(`   SUPABASE_URL: ${config.SUPABASE_URL}`);
 console.log(`   SUPABASE_KEY: ${config.SUPABASE_KEY.substring(0, 20)}...`);
-console.log(`   LOGISTICS_API_URL: ${config.LOGISTICS_API_URL.substring(0, 40)}...`);
 console.log("");
 console.log("Next step: Add <script src='jct-config.js'></script> before <script src='jct-shared.js'></script> in each HTML file.");

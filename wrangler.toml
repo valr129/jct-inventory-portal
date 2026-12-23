@@ -17,7 +17,7 @@ pages_build_output_dir = "."
 #
 # ENVIRONMENT VARIABLES (Cloudflare dashboard → Pages → jct-portal →
 # Settings → Environment variables):
-#   SUPABASE_URL, SUPABASE_KEY, LOGISTICS_API_URL
+#   SUPABASE_URL, SUPABASE_KEY
 #
 # With the variables set, generate the runtime config during the build:
 #   Build command:      node build.js

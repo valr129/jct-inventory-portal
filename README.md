@@ -1,7 +1,7 @@
 # JCT Inventory & Sales Control — 2026 Command Center
 
 Multi-module retail operations portal for JANBC • CABL • TITANIUM (8 branches).
-Static HTML portal connecting to Supabase PostgreSQL + Google Apps Script logistics.
+Static HTML portal connecting to Supabase PostgreSQL (sole data source for all modules, including Purchase Orders and Deliveries Received).
 
 ## 📦 Project Structure
 
@@ -61,7 +61,7 @@ those kept off the public site.
 1. Push this folder to GitHub
 2. Cloudflare Dashboard → **Pages → Create a project** → connect the repo
 3. Build command: leave empty; output directory: `.`
-4. Add environment variables: `SUPABASE_URL`, `SUPABASE_KEY`, `LOGISTICS_API_URL`
+4. Add environment variables: `SUPABASE_URL`, `SUPABASE_KEY`
 
 A Git-connected project publishes the whole output directory, so the dev
 files above would become publicly downloadable. The one-click `deploy.bat`
@@ -74,7 +74,7 @@ path avoids that.
 cp .env.example .env
 
 # 2. Edit .env with your actual values
-# (use your text editor to fill in SUPABASE_URL, SUPABASE_KEY, LOGISTICS_API_URL)
+# (use your text editor to fill in SUPABASE_URL, SUPABASE_KEY)
 
 # 3. Run build script to generate jct-config.js
 node build.js
@@ -158,17 +158,18 @@ applied, so a deploy can never outrun its database migration.
 13. Paste the whole of [`supabase/22_home_content_delegation.sql`](supabase/22_home_content_delegation.sql) and **Run**
 14. Paste the whole of [`supabase/23_read_permission_gate.sql`](supabase/23_read_permission_gate.sql) and **Run**
 15. Paste the whole of [`supabase/24_item_master_bulk_upload.sql`](supabase/24_item_master_bulk_upload.sql) and **Run**
-16. Optional, if you use the PIN reset UI: [`supabase/10_pin_reset_requests.sql`](supabase/10_pin_reset_requests.sql)
+16. Paste the whole of [`supabase/25_legacy_logistics_columns.sql`](supabase/25_legacy_logistics_columns.sql) and **Run**
+17. Optional, if you use the PIN reset UI: [`supabase/10_pin_reset_requests.sql`](supabase/10_pin_reset_requests.sql)
 
 `15_fix_admin_save_user.sql` is kept only for older installs; **16 already
 contains its enum fix**, so do not run 15 after 16.
 
 Existing installation? Run **12**, **13**, **14**, **16**, **17**, **18**, then
-**19**, **20**, **21**, **22**, **23**, **24** (in that order) after deploying the current
+**19**, **20**, **21**, **22**, **23**, **24**, **25** (in that order) after deploying the current
 portal build. All of them are safe to re-run. If you re-run **16** after **18**,
-run **18** again, then **19**, **20**, **21**, **22**, **23**, **24**, so the branch-scoped and
+run **18** again, then **19**, **20**, **21**, **22**, **23**, **24**, **25**, so the branch-scoped and
 hierarchy rules stay in force. If you re-run **18** after **19**, run **19**,
-**20**, **21**, **22**, **23**, **24** again.
+**20**, **21**, **22**, **23**, **24**, **25** again.
 
 `01_…sql` only creates the enum/table and seeds the three starter accounts when
 `pos_users` is empty. `11_…sql` is the single source of truth for all RPCs: it
@@ -283,7 +284,13 @@ System Control as soon as the site is live.
   rule: an ADMIN cannot see or reset an ADMIN/EXECUTIVE PIN, and an EXECUTIVE
   cannot reset the Owner PIN. Branch-locked accounts only see and manage their
   own branch's rows; new accounts start with the tree the creator assigns.
-- CSP is `'self'` except Google Fonts + Supabase + Apps Script;
+- **Logistics (25):** Supabase is the only source for Purchase Orders and
+  Deliveries Received; the portal no longer calls Google Sheets or Apps Script.
+  `25_legacy_logistics_columns.sql` aligns the tables with the legacy 21-column
+  PO / 20-column DR layout (including PO `variant`, `category`, `line_type`,
+  `remarks`, `extra_status`). No legacy Google rows are imported; the tables
+  keep the legacy headers and can start clean.
+- CSP is `'self'` except Google Fonts + Supabase;
   `'unsafe-eval'` is still required by the vendored Tailwind runtime.
 - Remaining hardening: config/reference tables are still anon-readable;
   `register_pos_frontliner` has no PIN yet. Cloudflare Access or Supabase Auth is
