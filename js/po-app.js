@@ -401,8 +401,8 @@ async function syncAllData(forceRefresh = false) {
   try {
     const [brData, sbPoRaw, sbDrRaw, imRaw] = await Promise.all([
       sbFetch("pos_branches?select=name,sort_order&is_active=eq.true&order=sort_order.asc,name.asc").then(r => r.data).catch(() => null),
-      sbFetchAllPages("purchase_orders?select=*&order=po_date.desc,created_at_ms.desc,id.desc", 50).catch(() => []),
-      sbFetchAllPages("deliveries_received?select=*&order=delivery_date.desc,created_at_ms.desc,id.desc", 50).catch(() => []),
+      sbFetchAllPages("purchase_orders?select=*&order=po_date.desc,created_at_ms.desc,id.desc").catch(() => []),
+      sbFetchAllPages("deliveries_received?select=*&order=delivery_date.desc,created_at_ms.desc,id.desc").catch(() => []),
       sbFetchAllPages("pos_item_master?select=*&is_active=eq.true&order=exact_item_code.asc,id.asc", 20).catch(() => [])
     ]);
 
@@ -642,7 +642,8 @@ function openCreatePoModal() {
   $("newPoBranch").innerHTML = state.branches.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
   if (locked) { $("newPoBranch").value = locked; $("newPoBranch").disabled = true; }
   else { $("newPoBranch").disabled = false; $("newPoBranch").value = state.branches[0] || "SES MEGA"; }
-  $("newPoNo").value = "";
+  $("newPoNo").value = ref;
+  $("newPoNo").dataset.autoRef = ref;
   $("newPoSupplier").value = "SAMSUNG";
   ["newPoCode", "newPoModel", "newPoVariant", "newPoColor", "newPoCategory", "newPoLineType", "newPoRemarks", "newPoExtraStatus"].forEach(id => { if ($(id)) $(id).value = ""; });
   $("newPoQty").value = 1;
@@ -699,6 +700,13 @@ function addManualPoLine() {
   renderPoDraftLines();
 }
 
+function shouldOverrideDocNo(el) {
+  if (!el) return false;
+  const cur = String(el.value || "").trim().toUpperCase();
+  const autoRef = String((el.dataset && el.dataset.autoRef) || "").trim().toUpperCase();
+  return !cur || (!!autoRef && cur === autoRef);
+}
+
 async function handlePoImportFile(file) {
   if (!file) return;
   const lower = file.name.toLowerCase();
@@ -725,7 +733,10 @@ async function handlePoImportFile(file) {
         fullText += "\n" + content.items.map(it => it.str).join(" ");
       }
       const poMatch = fullText.match(/\b(?:PO[#\s:-]*|PURCHASE ORDER[#\s:-]*)([A-Z0-9\-]{4,20})\b/i);
-      if (poMatch && !$("newPoNo").value.trim()) $("newPoNo").value = poMatch[1].toUpperCase();
+      if (poMatch && shouldOverrideDocNo($("newPoNo"))) {
+        $("newPoNo").value = poMatch[1].toUpperCase();
+        delete $("newPoNo").dataset.autoRef;
+      }
 
       const lines = fullText.split(/\r?\n/);
       const extracted = [];
@@ -766,7 +777,7 @@ async function handlePoImportFile(file) {
       }
       const hdr = (rows[hdrIdx] || []).map(c => sanitizeCellText(c).toUpperCase());
       const findC = (keys) => hdr.findIndex(h => keys.some(k => h === k || h.includes(k)));
-      const cPo = findC(["PO#", "PO NO", "PO_NO"]);
+      const cPo = findC(["PO NUMBER", "PO#", "PO NO", "PO_NO"]);
       const cCode = findC(["MODEL CODE", "EXACT_ITEM_CODE", "ITEM CODE", "SKU", "MODEL"]);
       const cMod = findC(["MODEL", "DESCRIPTION"]);
       const cVar = findC(["VARIANT"]);
@@ -787,7 +798,10 @@ async function handlePoImportFile(file) {
         const code = sanitizeCellText(row[cCode]).toUpperCase();
         const qty = Math.round(parseCommaNumber(row[cQty]));
         if (!code || qty <= 0) continue;
-        if (cPo > -1 && row[cPo] && !$("newPoNo").value.trim()) $("newPoNo").value = sanitizeCellText(row[cPo]).toUpperCase();
+        if (cPo > -1 && row[cPo] && shouldOverrideDocNo($("newPoNo"))) {
+          $("newPoNo").value = sanitizeCellText(row[cPo]).toUpperCase();
+          delete $("newPoNo").dataset.autoRef;
+        }
         const unitCost = cCost > -1 ? round2(parseCommaNumber(row[cCost])) : (state.skuCatalog[code]?.cost || 0);
         const model = (cMod > -1 && row[cMod]) ? sanitizeCellText(row[cMod]).toUpperCase() : (state.skuCatalog[code]?.grouped || code);
         const srpCell = cSrp > -1 ? round2(parseCommaNumber(row[cSrp])) : (state.skuCatalog[code]?.srp || 0);
@@ -898,7 +912,8 @@ function openReceiveDrModal() {
     openSqlPos.map(p => `<option value="${esc(p.id)}">${esc(p.poNo)} • ${esc(p.branch)} • ${esc(p.code)} (Open Bal: ${p.balQty})</option>`).join("");
 
   state.linkedPoObj = null;
-  $("drNo").value = "";
+  $("drNo").value = ref;
+  $("drNo").dataset.autoRef = ref;
   $("drPoNo").value = "";
   $("drSupplier").value = "SAMSUNG";
   $("drCode").value = "";
@@ -1049,6 +1064,61 @@ function copySummary() {
   copyTextSafe(lines.join("\n"), "PO & Delivery summary copied!");
 }
 
+function downloadPoTemplate() {
+  if (!window.XLSX) { toast("Excel library is still loading. Try again in a second."); return; }
+  const headers = [
+    "PO NUMBER", "EXACT ITEM CODE", "DESCRIPTION", "QTY", "UNIT COST", "SRP",
+    "VARIANT", "COLOR", "CATEGORY", "LINE TYPE", "EXTRA STATUS", "REMARKS"
+  ];
+  const colWidths = [
+    { wch: 24 }, { wch: 24 }, { wch: 34 }, { wch: 8 }, { wch: 12 }, { wch: 12 },
+    { wch: 18 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 26 }
+  ];
+  const sampleRow = [
+    "JCT-PO-261223-000001", "SM-S948BZKCPHL", "S26 ULTRA 512GB TITANIUM BLACK",
+    2, 60000, 74990, "512GB", "TITANIUM BLACK", "S SERIES", "BLANKET", "", "Sample row only"
+  ];
+  const wsData = XLSX.utils.aoa_to_sheet([headers]);
+  wsData["!cols"] = colWidths;
+
+  const guide = [
+    ["JCT PORTAL — PURCHASE ORDER IMPORT TEMPLATE"],
+    [],
+    ["HOW TO USE"],
+    ["1. Fill in the 'PO Template' sheet (first sheet). Keep the header row unchanged."],
+    ["2. EXACT ITEM CODE and QTY are required on every line. All other columns are optional."],
+    ["3. PO NUMBER is optional — leave it blank (or keep the auto-generated PO#) and the portal assigns one automatically."],
+    ["4. Save as .xlsx, .xls, .csv, or .pdf and upload it in PO module > New PO > Import Excel / PDF."],
+    ["5. Do not rename the headers and do not place notes above the header row in the 'PO Template' sheet."],
+    [],
+    ["COLUMN GUIDE"],
+    ["PO NUMBER", "Header PO # shared by all lines of the PO. Blank = auto-generated PO#."],
+    ["EXACT ITEM CODE", "Required. Supplier / Samsung exact model code (e.g. SM-S948BZKCPHL)."],
+    ["DESCRIPTION", "Model description shown in reports (e.g. S26 ULTRA 512GB TITANIUM BLACK)."],
+    ["QTY", "Required. Whole number of units ordered."],
+    ["UNIT COST", "Cost per unit in PHP, numbers only (no currency sign or commas)."],
+    ["SRP", "Suggested retail price per unit in PHP. Optional."],
+    ["VARIANT", "Capacity / variant label (e.g. 512GB). Optional."],
+    ["COLOR", "Color name. Optional."],
+    ["CATEGORY", "Product category / series. Optional."],
+    ["LINE TYPE", "e.g. BLANKET or REPLENISHMENT. Optional."],
+    ["EXTRA STATUS", "e.g. OOS or CLOSED. Optional."],
+    ["REMARKS", "Free-text remarks. Optional."],
+    [],
+    ["SAMPLE ROW (do not copy into the data sheet — the data sheet must contain headers only in this download)"],
+    headers,
+    sampleRow
+  ];
+  const wsGuide = XLSX.utils.aoa_to_sheet(guide);
+  wsGuide["!cols"] = [{ wch: 26 }, { wch: 95 }];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, wsData, "PO Template");
+  XLSX.utils.book_append_sheet(wb, wsGuide, "Instructions");
+  XLSX.writeFile(wb, `JCT_PO_Template_${getManilaTodayStr()}.xlsx`);
+  toast("PO template downloaded. Fill in the 'PO Template' sheet then import it here.");
+}
+
 function exportCsv() {
   const csvCell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
   let headers = [], rows = [], name = "JCT_PO";
@@ -1113,6 +1183,7 @@ async function initPoModule() {
   $("btnSyncAll").addEventListener("click", () => syncAllData(true));
   $("btnCopySummary").addEventListener("click", copySummary);
   $("btnExportCsv").addEventListener("click", exportCsv);
+  $("btnDownloadPoTemplate")?.addEventListener("click", downloadPoTemplate);
 
   document.querySelectorAll(".po-tab").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 
@@ -1145,6 +1216,7 @@ async function initPoModule() {
   $("btnCloseCreatePo").addEventListener("click", () => $("createPoModal").classList.add("hidden"));
   $("btnCancelCreatePo").addEventListener("click", () => $("createPoModal").classList.add("hidden"));
   $("btnTriggerPoImport").addEventListener("click", () => $("poImportFile").click());
+  $("btnDownloadPoTemplateModal")?.addEventListener("click", downloadPoTemplate);
   $("poImportFile").addEventListener("change", e => handlePoImportFile(e.target.files?.[0]));
   attachSkuTypeahead($("newPoCode"), $("poCodeDropdown"), picked => {
     $("newPoModel").value = picked.grouped;

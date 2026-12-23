@@ -809,11 +809,7 @@ function setDocumentType(docType) {
 
   clearPulledReservation();
   clearSalesReturnLookup();
-  const autoDoc = !isInvoice;
-  refreshCurrentTxnRef(autoDoc);
-  if (isInvoice && $("inSi") && /^((RSV|CR|SR)-)/i.test($("inSi").value.trim())) {
-    $("inSi").value = "";
-  }
+  refreshCurrentTxnRef(true);
 
   document.querySelectorAll(".doc-type-btn").forEach(btn => {
     const on = btn.dataset.doctype === docType;
@@ -840,8 +836,8 @@ function setDocumentType(docType) {
     },
     "SALES INVOICE": {
       cls: "bg-emerald-50 border-emerald-200 text-emerald-950",
-      html: "<strong>🧾 3. Sales Invoice:</strong> Pull a saved Reservation Ref# below to auto-fill all unit/customer details &amp; convert the reservation, OR encode a direct walk-in sale.",
-      docLbl: "Sales Invoice # *", docPh: "e.g. SI-10452", saveBtn: "Save Sales Invoice to Supabase Cloud",
+      html: "<strong>🧾 3. Sales Invoice:</strong> Pull a saved Reservation Ref# below to auto-fill all unit/customer details &amp; convert the reservation, OR encode a direct walk-in sale. The Sales Invoice # is auto-generated — you can still edit it.",
+      docLbl: "Sales Invoice # *", docPh: "Auto SI #", saveBtn: "Save Sales Invoice to Supabase Cloud",
       btnCls: "bg-emerald-600 hover:bg-emerald-500"
     },
     "SALES RETURN": {
@@ -1115,7 +1111,7 @@ async function fetchSupabaseRows(showToastMsg = false, silent = false) {
       const resolved = await window.jctYearReady;
       if (resolved) SUPABASE_TABLE = resolved;
     }
-    const rawData = await sbFetchAllPages(`${SUPABASE_TABLE}?select=*&order=sale_date.desc,created_at_ms.desc,id.desc`, 60);
+    const rawData = await sbFetchAllPages(`${SUPABASE_TABLE}?select=*&order=sale_date.desc,created_at_ms.desc,id.desc`);
     state.cloudRows = rawData.map(dbRowToClient).filter(Boolean).sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : (b.createdAtMs - a.createdAtMs)));
     if (!silent) await loadSupabaseConfigTables();
     persistPosSessionCache();
@@ -1185,7 +1181,7 @@ async function load2026DeliveryCatalog(forceRefresh = false) {
     // Oldest delivery applied first, newest last, so the latest purchase cost
     // wins the single skuMap slot. Reads through app_read (23_*.sql); a user
     // without delivery access keeps the item-master price.
-    const drRows = await sbFetchAllPages("deliveries_received?select=*&order=delivery_date.desc,created_at_ms.desc,id.desc", 50);
+    const drRows = await sbFetchAllPages("deliveries_received?select=*&order=delivery_date.desc,created_at_ms.desc,id.desc");
     if (Array.isArray(drRows)) {
       [...drRows].reverse().forEach(d => {
         const qty = Number(d.qty) || 1;
@@ -1935,8 +1931,7 @@ function resetFormAfterSave() {
   state.cartItems = [];
   state.payments = [createDefaultPayment(0)];
   clearItemBuilderOnly();
-  refreshCurrentTxnRef(state.docType !== "SALES INVOICE");
-  if (state.docType === "SALES INVOICE") $("inSi").value = "";
+  refreshCurrentTxnRef(true);
   renderCartAndSyncPayments(true);
 }
 
@@ -2182,7 +2177,7 @@ async function initPosModule() {
   });
 
   $("btnCopyTxnRef").addEventListener("click", () => copyTextSafe(state.currentTxnRef, `Copied ${state.currentTxnRef}!`));
-  $("btnRegenTxnRef").addEventListener("click", () => { refreshCurrentTxnRef(state.docType !== "SALES INVOICE"); toast(`Fresh Ref#: ${state.currentTxnRef}`); });
+  $("btnRegenTxnRef").addEventListener("click", () => { refreshCurrentTxnRef(true); toast(`Fresh Ref#: ${state.currentTxnRef}`); });
   $("btnAutoDocNo").addEventListener("click", () => {
     if (!state.currentTxnRef) refreshCurrentTxnRef(false);
     $("inSi").value = state.currentTxnRef.replace(/^JCT-/, "");
@@ -2194,8 +2189,8 @@ async function initPosModule() {
   $("btnPullRsvNow").addEventListener("click", () => pullReservationByRef($("inPullRsvRef").value || $("selActiveReservation").value));
   $("btnClearPulledRsv").addEventListener("click", clearPulledReservation);
 
-  $("inDate").addEventListener("change", e => { $("autoMonthBadge").textContent = monthFromYmd(e.target.value); refreshCurrentTxnRef(state.docType !== "SALES INVOICE"); });
-  $("inBranch").addEventListener("change", () => { try { localStorage.setItem("CLOUD_DSR_BRANCH", $("inBranch").value); } catch (_) {} refreshCurrentTxnRef(state.docType !== "SALES INVOICE"); });
+  $("inDate").addEventListener("change", e => { $("autoMonthBadge").textContent = monthFromYmd(e.target.value); refreshCurrentTxnRef(true); });
+  $("inBranch").addEventListener("change", () => { try { localStorage.setItem("CLOUD_DSR_BRANCH", $("inBranch").value); } catch (_) {} refreshCurrentTxnRef(true); });
   $("inArAmount").addEventListener("input", () => { if (state.payments.length === 1) state.payments[0].amount = round2(Number($("inArAmount").value) || 0); renderPaymentsList(); });
 
   $("inFl").addEventListener("focus", () => { renderFlDropdown(false); $("flDropdown").classList.remove("hidden"); });
@@ -2279,7 +2274,7 @@ async function initPosModule() {
   $("btnCloseDupSale").addEventListener("click", () => $("dupSaleModal").classList.add("hidden"));
 
   await Promise.all([fetchSupabaseRows(false, false), load2026DeliveryCatalog(false)]);
-  refreshCurrentTxnRef(state.docType !== "SALES INVOICE");
+  refreshCurrentTxnRef(true);
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initPosModule);

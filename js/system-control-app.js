@@ -284,7 +284,7 @@ function getTableSchemas() {
         { key: "sale_date",     label: "Date",         type: "date",   required: true, defaultVal: () => getManilaTodayStr(), width: "w-32" },
         { key: "doc_type",      label: "Doc Type",     type: "select", options: () => ["RESERVATION SLIP", "COLLECTION / AR", "SALES INVOICE", "SALES RETURN"], defaultVal: () => "SALES INVOICE", width: "w-40" },
         { key: "branch",        label: "Branch",       type: "select", options: branchOpts, defaultVal: () => state.branches[0] || "SES MEGA", width: "w-32" },
-        { key: "si",            label: "Doc / SI #",   type: "text",   upper: true, required: true, width: "w-28" },
+        { key: "si",            label: "Doc / SI #",   type: "text",   upper: true, required: true, defaultVal: () => generateUniqueRef("SI").replace(/^JCT-/, ""), width: "w-28" },
         { key: "ref_si",        label: "Linked Ref#",  type: "text",   upper: true, width: "w-36" },
         { key: "brand",         label: "Brand",        type: "select", options: brandOpts, defaultVal: () => "SAMSUNG CLPHONES", width: "w-36" },
         { key: "model",         label: "Exact Code",   type: "text",   upper: true, required: true, width: "w-36" },
@@ -385,7 +385,7 @@ function getTableSchemas() {
         { key: "po_date",      label: "PO Date",     type: "date",     required: true, defaultVal: () => getManilaTodayStr(), width: "w-32" },
         { key: "month",        label: "Month",       type: "readonly", width: "w-28" },
         { key: "branch",       label: "Branch",      type: "select",   options: branchOpts, defaultVal: () => state.branches[0] || "SES MEGA", width: "w-32" },
-        { key: "po_no",        label: "PO #",        type: "text",     upper: true, required: true, width: "w-32" },
+        { key: "po_no",        label: "PO #",        type: "text",     upper: true, required: true, defaultVal: () => generateUniqueRef("PO"), width: "w-32" },
         { key: "supplier",     label: "Supplier",    type: "text",     upper: true, defaultVal: () => "SAMSUNG", width: "w-32" },
         { key: "model_code",   label: "Exact Code",  type: "text",     upper: true, required: true, width: "w-36" },
         { key: "variant",      label: "Variant",     type: "text",     upper: true, width: "w-36" },
@@ -422,7 +422,7 @@ function getTableSchemas() {
         { key: "source_tab",          label: "Source Tab",  type: "text",     upper: true, defaultVal: () => "SAMSUNG", width: "w-32" },
         { key: "supplier",            label: "Supplier",    type: "text",     upper: true, defaultVal: () => "SAMSUNG", width: "w-32" },
         { key: "branch",              label: "Branch",      type: "select",   options: branchOpts, defaultVal: () => state.branches[0] || "SES MEGA", width: "w-32" },
-        { key: "dr_no",               label: "DR #",        type: "text",     upper: true, required: true, width: "w-32" },
+        { key: "dr_no",               label: "DR #",        type: "text",     upper: true, required: true, defaultVal: () => generateUniqueRef("DR"), width: "w-32" },
         { key: "po_no",               label: "PO #",        type: "text",     upper: true, width: "w-32" },
         { key: "qty",                 label: "Qty",         type: "number",   step: "1", defaultVal: () => 1, width: "w-20" },
         { key: "model",               label: "Model",       type: "text",     upper: true, width: "w-44" },
@@ -449,7 +449,7 @@ function getTableSchemas() {
       extraFilterField: "branch",
       extraFilterOptions: () => ["ALL", ...state.branches],
       columns: [
-        { key: "txn_ref",       label: "EOD Ref #",     type: "text",   upper: true, width: "w-44" },
+        { key: "txn_ref",       label: "EOD Ref #",     type: "text",   upper: true, defaultVal: () => generateUniqueRef("EOD"), width: "w-44" },
         { key: "eod_date",      label: "EOD Date",      type: "date",   width: "w-32" },
         { key: "branch",        label: "Branch",        type: "select", options: branchOpts, width: "w-32" },
         { key: "closed_by",     label: "Closed By",     type: "text",   upper: true, width: "w-32" },
@@ -747,7 +747,7 @@ async function loadActiveTable(showToastMsg = false) {
         if (showToastMsg) toast("Access logs: " + (err.message || "Active ADMIN or EXECUTIVE PIN required"));
       }
     } else {
-      rows = await sbFetchAllPages(buildScopedTableReadPath(state.activeTableKey, cfg), 20);
+      rows = await sbFetchAllPages(buildScopedTableReadPath(state.activeTableKey, cfg));
     }
 
     if (state.activeTableKey === "pos_users" && !isPrimaryOwner()) {
@@ -1606,7 +1606,7 @@ async function createFullBackup() {
         if (table === "pos_users") {
           rows = await sbAdminListUsers(state.activeUser?.pin || "");
         } else {
-          rows = await sbFetchAllPages(`${table}?select=*&order=id.asc`, 20);
+          rows = await sbFetchAllPages(`${table}?select=*&order=id.asc`);
         }
         backup.tables[table] = rows;
       } catch (err) {

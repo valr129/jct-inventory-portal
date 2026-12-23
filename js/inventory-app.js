@@ -365,11 +365,11 @@ async function loadSupabaseTables() {
   }
   const DSR_TABLE = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr";
   const [salesRaw, trRaw, pcRaw, defRaw, sbDrRaw, imRaw] = await Promise.all([
-    sbFetchAllPages(DSR_TABLE + "?select=sale_date,branch,brand,model,grouped_model,qty,imei,imei_key,track_mode,doc_type,status&status=neq.VOIDED&order=sale_date.asc,created_at_ms.asc,id.asc", 50).catch(() => []),
+    sbFetchAllPages(DSR_TABLE + "?select=sale_date,branch,brand,model,grouped_model,qty,imei,imei_key,track_mode,doc_type,status&status=neq.VOIDED&order=sale_date.asc,created_at_ms.asc,id.asc").catch(() => []),
     sbFetchAllPages("stock_transfers?select=*&order=transfer_date.asc,created_at_ms.asc,id.asc", 20).catch(() => []),
     sbFetchAllPages("physical_counts?select=*&order=count_date.desc,created_at_ms.desc,id.desc", 20).catch(() => []),
     sbFetchAllPages("defective_units?select=*&order=reported_date.desc,created_at_ms.desc,id.desc", 10).catch(() => []),
-    sbFetchAllPages("deliveries_received?select=*&order=delivery_date.asc,created_at_ms.asc,id.asc", 50).catch(() => []),
+    sbFetchAllPages("deliveries_received?select=*&order=delivery_date.asc,created_at_ms.asc,id.asc").catch(() => []),
     sbFetchAllPages("pos_item_master?select=*&is_active=eq.true&order=exact_item_code.asc,id.asc", 10).catch(() => [])
   ]);
 

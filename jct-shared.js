@@ -564,35 +564,114 @@ function parseReadGuardPath(queryPath) {
   return { table: rawTable, columns, filters, order, limit, offset };
 }
 
-async function sbFetchAllPagesLegacy(queryPath, maxPages = 50) {
-  const PAGE_SIZE = 1000;
-  const all = [];
-  let from = 0;
-  for (let p = 0; p < maxPages; p++) {
-    const to = from + PAGE_SIZE - 1;
-    const { data } = await sbFetch(queryPath, {
-      method: "GET",
-      headers: { "Range-Unit": "items", "Range": `${from}-${to}` }
-    });
-    const batch = Array.isArray(data) ? data : [];
-    all.push(...batch);
-    if (batch.length < PAGE_SIZE) break;
-    from += PAGE_SIZE;
+// ---- High-volume paged reads ----------------------------------------------
+// PostgREST (Supabase) caps a single response at 1000 rows, so every table
+// larger than 1000 rows is read in 1000-row pages. Pages are fetched in small
+// parallel waves (in order) and stitched back together in the exact order the
+// query requested. The 1000-page ceiling is a runaway guard: 1,000,000 rows,
+// far above the portal's current DSR / DR volume. Hitting it logs a warning
+// instead of silently dropping data.
+const SB_READ_PAGE_SIZE = 1000;
+const SB_READ_WAVE_PAGES = 6;
+const SB_READ_ALL_PAGES = 1000;
+const SB_READ_MAX_INFLIGHT = 8;
+
+let sbReadInFlight = 0;
+const sbReadWaiters = [];
+
+function sbReadAcquireSlot() {
+  if (sbReadInFlight < SB_READ_MAX_INFLIGHT) {
+    sbReadInFlight++;
+    return Promise.resolve();
   }
-  return all;
+  return new Promise(resolve => sbReadWaiters.push(resolve));
 }
 
-async function sbReadGuardedPages(spec, maxPages = 50) {
+function sbReadReleaseSlot() {
+  const next = sbReadWaiters.shift();
+  if (next) next();
+  else sbReadInFlight = Math.max(0, sbReadInFlight - 1);
+}
+
+async function sbReadWithSlot(fn) {
+  await sbReadAcquireSlot();
+  try {
+    return await fn();
+  } finally {
+    sbReadReleaseSlot();
+  }
+}
+
+function sbReadPageLimit(maxPages) {
+  const n = Math.floor(Number(maxPages));
+  if (!Number.isFinite(n) || n <= 0) return SB_READ_ALL_PAGES;
+  return Math.min(n, SB_READ_ALL_PAGES);
+}
+
+async function sbCollectPageWaves(fetchPage, opts) {
+  const pageSize = opts.pageSize;
+  const maxPages = sbReadPageLimit(opts.maxPages);
+  const maxRows = (opts.limit && opts.limit > 0) ? opts.limit : Infinity;
+  const startOffset = Math.max(0, Number(opts.startOffset) || 0);
+  const rows = [];
+  let pagesDone = 0;
+  let reachedEnd = false;
+  let waveSize = 1;
+
+  while (!reachedEnd && pagesDone < maxPages && rows.length < maxRows) {
+    const rowsLeft = maxRows === Infinity ? Infinity : Math.max(1, maxRows - rows.length);
+    const pagesByRows = maxRows === Infinity
+      ? SB_READ_WAVE_PAGES
+      : Math.max(1, Math.ceil(rowsLeft / pageSize));
+    const waveCount = Math.min(waveSize, SB_READ_WAVE_PAGES, maxPages - pagesDone, pagesByRows);
+    const offsets = [];
+    for (let i = 0; i < waveCount; i++) {
+      offsets.push(startOffset + (pagesDone + i) * pageSize);
+    }
+
+    const batches = await Promise.all(offsets.map(offset => fetchPage(offset)));
+    for (let i = 0; i < batches.length; i++) {
+      const batch = Array.isArray(batches[i]) ? batches[i] : [];
+      const room = maxRows === Infinity ? batch.length : Math.max(0, maxRows - rows.length);
+      if (room > 0) {
+        if (batch.length > room) rows.push(...batch.slice(0, room));
+        else rows.push(...batch);
+      }
+      if (batch.length < pageSize || rows.length >= maxRows) {
+        reachedEnd = true;
+        break;
+      }
+    }
+    pagesDone += waveCount;
+    if (!reachedEnd) waveSize = Math.min(SB_READ_WAVE_PAGES, waveSize * 2);
+  }
+
+  if (!reachedEnd && rows.length < maxRows && pagesDone >= maxPages) {
+    console.warn(`[JCT] Read stopped at the safety cap of ${maxPages} pages (${maxPages * pageSize} rows). Increase SB_READ_ALL_PAGES if this table grows beyond that.`);
+  }
+  return rows;
+}
+
+async function sbFetchAllPagesLegacy(queryPath, maxPages = SB_READ_ALL_PAGES) {
+  const pageSize = SB_READ_PAGE_SIZE;
+  return sbCollectPageWaves(async (offset) => {
+    const from = offset;
+    const to = offset + pageSize - 1;
+    return sbReadWithSlot(() => sbFetch(queryPath, {
+      method: "GET",
+      headers: { "Range-Unit": "items", "Range": `${from}-${to}` }
+    }).then(({ data }) => Array.isArray(data) ? data : []));
+  }, { pageSize, maxPages, limit: null, startOffset: 0 });
+}
+
+async function sbReadGuardedPages(spec, maxPages = SB_READ_ALL_PAGES) {
   const secret = getActivePin();
   if (!secret) return null;
 
-  const PAGE_SIZE = 1000;
-  const pageSize = spec.limit ? Math.min(spec.limit, PAGE_SIZE) : PAGE_SIZE;
-  const rows = [];
-  let offset = Math.max(0, Number(spec.offset) || 0);
-
-  for (let p = 0; p < maxPages; p++) {
-    const r = await sbTryRpc("app_read", {
+  const pageSize = spec.limit ? Math.min(spec.limit, SB_READ_PAGE_SIZE) : SB_READ_PAGE_SIZE;
+  let unsupported = false;
+  const rows = await sbCollectPageWaves(async (offset) => {
+    const r = await sbReadWithSlot(() => sbTryRpc("app_read", {
       p_secret: secret,
       p_table: spec.table,
       p_columns: spec.columns,
@@ -600,9 +679,12 @@ async function sbReadGuardedPages(spec, maxPages = 50) {
       p_order: spec.order.length ? spec.order : null,
       p_limit: pageSize,
       p_offset: offset
-    });
+    }));
 
-    if (!r.supported) return null;
+    if (!r.supported) {
+      unsupported = true;
+      return [];
+    }
 
     const data = r.data;
     if (data && data.ok === false) {
@@ -610,18 +692,14 @@ async function sbReadGuardedPages(spec, maxPages = 50) {
       err.rpcRejected = true;
       throw err;
     }
+    return Array.isArray(data) ? data : [];
+  }, { pageSize, maxPages, limit: spec.limit, startOffset: spec.offset });
 
-    const batch = Array.isArray(data) ? data : [];
-    rows.push(...batch);
-    if (batch.length < pageSize) break;
-    if (spec.limit && rows.length >= spec.limit) break;
-    offset += pageSize;
-  }
-
+  if (unsupported) return null;
   return spec.limit ? rows.slice(0, spec.limit) : rows;
 }
 
-async function sbFetchAllPages(queryPath, maxPages = 50) {
+async function sbFetchAllPages(queryPath, maxPages = SB_READ_ALL_PAGES) {
   const spec = parseReadGuardPath(queryPath);
   if (!spec) return sbFetchAllPagesLegacy(queryPath, maxPages);
 

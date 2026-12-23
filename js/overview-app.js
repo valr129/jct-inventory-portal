@@ -283,8 +283,8 @@ async function loadStandaloneLogistics() {
   let poData, drData;
   try {
     [poData, drData] = await Promise.all([
-      sbFetchAllPages("purchase_orders?select=*&order=po_date.desc,created_at_ms.desc,id.desc", 50),
-      sbFetchAllPages("deliveries_received?select=*&order=delivery_date.desc,created_at_ms.desc,id.desc", 50)
+      sbFetchAllPages("purchase_orders?select=*&order=po_date.desc,created_at_ms.desc,id.desc"),
+      sbFetchAllPages("deliveries_received?select=*&order=delivery_date.desc,created_at_ms.desc,id.desc")
     ]);
   } catch (_) {
     // A failed read must not wipe hydrated cache/state or look like an empty table.
@@ -511,7 +511,7 @@ async function syncLive(showToastMsg = false) {
     const DSR_TABLE = window.JCT_DSR_TABLE || window.JCT_DSR_FALLBACK || "dsr";
     const [brData, salesRaw, trRaw, defRaw, eodRaw] = await Promise.all([
       sbFetch("pos_branches?select=name,sort_order&is_active=eq.true&order=sort_order.asc,name.asc").then(r => r.data).catch(() => null),
-      sbFetchAllPages(DSR_TABLE + "?select=*&status=neq.VOIDED&order=sale_date.desc,created_at_ms.desc,id.desc", 50).catch(() => []),
+      sbFetchAllPages(DSR_TABLE + "?select=*&status=neq.VOIDED&order=sale_date.desc,created_at_ms.desc,id.desc").catch(() => []),
       sbFetchAllPages("stock_transfers?select=*&order=transfer_date.desc,created_at_ms.desc,id.desc", 20).catch(() => []),
       sbFetchAllPages("defective_units?select=*&order=reported_date.desc,created_at_ms.desc,id.desc", 10).catch(() => []),
       sbFetchAllPages("eod_reports?select=*&order=eod_date.desc,created_at_ms.desc,id.desc", 10).catch(() => []),

@@ -63,6 +63,11 @@
           <span class="hidden md:inline">Copy Summary</span>
         </button>
 
+        <button id="btnDownloadPoTemplate" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition cursor-pointer" title="Download PO Excel Template">
+          <i data-lucide="download" class="w-3.5 h-3.5 text-amber-600"></i>
+          <span class="hidden sm:inline">PO Template</span>
+        </button>
+
         <button id="btnExportCsv" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition cursor-pointer">
           <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-600"></i>
           <span class="hidden sm:inline">CSV</span>
@@ -302,8 +307,12 @@
             <div class="text-xs font-extrabold text-amber-950">📄 Pull Purchase Order Data from Excel or PDF</div>
             <p class="text-[11px] text-amber-900 mt-0.5">Upload a supplier PO (<code class="font-mono font-bold">.xlsx</code>, <code class="font-mono font-bold">.xls</code>, <code class="font-mono font-bold">.csv</code>, or <code class="font-mono font-bold">.pdf</code>) to auto-fill header &amp; all line items.</p>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex items-center gap-2 shrink-0 flex-wrap">
             <input id="poImportFile" type="file" accept=".xlsx,.xls,.csv,.pdf" class="hidden" />
+            <button id="btnDownloadPoTemplateModal" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-extrabold shadow-xs cursor-pointer">
+              <i data-lucide="download" class="w-3.5 h-3.5 text-amber-600"></i>
+              <span>Download PO Template</span>
+            </button>
             <button id="btnTriggerPoImport" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-xs cursor-pointer">
               <i data-lucide="upload" class="w-3.5 h-3.5 text-amber-400"></i>
               <span>Import Excel / PDF</span>
@@ -321,8 +330,8 @@
             <select id="newPoBranch" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold"></select>
           </div>
           <div>
-            <label for="newPoNo" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">PO Number *</label>
-            <input id="newPoNo" type="text" placeholder="e.g. PO-2026-0881" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold uppercase" />
+            <label for="newPoNo" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">PO Number * (Auto-Generated)</label>
+            <input id="newPoNo" type="text" placeholder="Auto PO # (editable)" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold uppercase" />
           </div>
           <div>
             <label for="newPoSupplier" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Supplier *</label>
@@ -450,8 +459,8 @@
             <select id="drBranch" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold"></select>
           </div>
           <div>
-            <label for="drNo" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">DR Number *</label>
-            <input id="drNo" type="text" placeholder="e.g. DR-90214" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold uppercase" />
+            <label for="drNo" class="block text-[10px] font-bold uppercase text-slate-500 mb-1">DR Number * (Auto-Generated)</label>
+            <input id="drNo" type="text" placeholder="Auto DR #" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold uppercase" />
           </div>
         </div>
 
